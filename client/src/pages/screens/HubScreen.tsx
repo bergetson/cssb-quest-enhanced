@@ -8,9 +8,12 @@ import { accentText, accentTint } from '../../lib/colors';
 import { calculateCampaignScore } from '../../lib/leaderboard';
 import { ChaosMeter } from '../../components/ChaosOverlay';
 import PixelSoldierAvatar from '../../components/PixelSoldierAvatar';
+import { titleForLevel } from '../../components/LevelUpCelebration';
 import {
   BookOpen,
   Calculator,
+  Candy,
+  ChevronRight,
   CalendarDays,
   CheckCircle2,
   CircleDollarSign,
@@ -145,7 +148,7 @@ export default function HubScreen() {
                 <StreakBadge />
                 <span className="text-xs text-slate-500 mono">{completedCount}/{totalMissions} missions complete</span>
                 <span className="text-xs text-yellow-400 mono font-bold">CR {state.creds}</span>
-                <span className="text-xs text-cyan-400 mono">LVL {state.level}</span>
+                <span className="text-xs text-cyan-400 mono" title={titleForLevel(state.level)}>LVL {state.level} · {titleForLevel(state.level)}</span>
                 <span className="text-xs text-emerald-400 mono">BOARD {campaignScore.total}</span>
               </div>
               <div className="mt-3">
@@ -183,6 +186,35 @@ export default function HubScreen() {
           </div>
         </div>
 
+        {/* Continue campaign: one tap to the next unlocked mission */}
+        {nextMissionIdx >= 0 && (() => {
+          const m = MISSIONS[nextMissionIdx];
+          const Icon = m.icon;
+          const hex = MISSION_HEX[m.color] ?? '#22d3ee';
+          return (
+            <button
+              onClick={() => startMission(nextMissionIdx)}
+              className="continue-cta w-full mil-card p-4 mb-3 text-left flex items-center gap-4 hover:-translate-y-0.5 transition-transform animate-fade-in-up"
+              style={{ borderColor: `${hex}66`, boxShadow: `0 0 24px ${hex}22` }}
+            >
+              <div className="shrink-0 w-12 h-12 rounded-lg flex items-center justify-center" style={{ background: `${hex}1f`, color: hex }}>
+                <Icon size={26} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-[10px] mono tracking-[0.2em]" style={{ color: `${hex}cc` }}>
+                  {completedCount === 0 ? '// START CAMPAIGN' : '// CONTINUE CAMPAIGN'} · {m.title}
+                </div>
+                <div className="text-lg font-black text-slate-100 truncate" style={{ fontFamily: 'Rajdhani, sans-serif' }}>{m.name}</div>
+                <div className="text-[11px] text-slate-400 truncate">{m.sub}</div>
+              </div>
+              <div className="shrink-0 flex items-center gap-1 text-xs font-bold mono" style={{ color: hex }}>
+                <span className="hidden sm:inline">+{m.xp} XP</span>
+                <ChevronRight size={22} />
+              </div>
+            </button>
+          );
+        })()}
+
         {/* Achievements & PPT Boss Quick Bar */}
         <div className="flex gap-2 mb-3 animate-fade-in-up">
           <button
@@ -199,7 +231,7 @@ export default function HubScreen() {
           </button>
           {state.candyCount > 0 && (
             <div className="mil-card p-3 flex items-center gap-2">
-              <span className="text-xs font-black text-pink-300 mono">CANDY</span>
+              <Candy size={22} className="text-pink-400" />
               <div>
                 <div className="text-xs font-bold text-pink-400" style={{ fontFamily: 'Rajdhani, sans-serif' }}>CANDY</div>
                 <div className="text-[10px] text-slate-500 mono">x{state.candyCount}</div>

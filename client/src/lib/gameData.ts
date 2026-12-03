@@ -277,7 +277,8 @@ export function makeScenario(code: string): Scenario {
 
 // ─── Calculation Helpers ──────────────────────────────────────────────────────
 
-export function ceilN(n: number) { return Math.ceil(n); }
+// Round up, ignoring floating-point noise (e.g. 180 × 1.1 = 198.00000000000003 must be 198).
+export function ceilN(n: number) { return Math.ceil(Math.round(n * 1e6) / 1e6); }
 export function fmtN(n: number) { return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100); }
 export function parseNum(v: string) { return parseFloat(String(v).replace(/,/g, '').trim()); }
 

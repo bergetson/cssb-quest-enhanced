@@ -3,7 +3,26 @@
 
 import { motion } from 'framer-motion';
 import { useGame } from '@/contexts/GameContext';
-import { ACHIEVEMENTS_DEF } from '@/lib/gameData';
+import { ACHIEVEMENTS_DEF, SHOP_ITEMS, type GameState } from '@/lib/gameData';
+
+/** Live progress toward countable achievements, so locked cards show how close you are. */
+function progressFor(id: string, state: GameState): [number, number] | null {
+  switch (id) {
+    case 'all_missions': return [Object.values(state.completed).filter(Boolean).length, 10];
+    case 'all_gold': return [Object.values(state.missions).filter(r => r?.grade === 'GOLD').length, 10];
+    case 'snedigar_3x': return [state.snedigarHits, 3];
+    case 'candy_collector': return [state.candyCount, 5];
+    case 'chaos_max': return [state.chaosMeter, 100];
+    case 'daily_streak': return [state.dailyCount, 5];
+    case 'buy_all': {
+      const ids = SHOP_ITEMS.map(i => i.id);
+      return [ids.filter(i => state.storeItemsBought.includes(i)).length, ids.length];
+    }
+    default: return null;
+  }
+}
+
+function norm(t: string) { return t.toLowerCase().replace(/[^a-z0-9]/g, ''); }
 
 export default function AchievementsScreen() {
   const { state, dispatch } = useGame();
@@ -107,7 +126,7 @@ export default function AchievementsScreen() {
                 initial={{ opacity: 0, x: -20 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: i * 0.03 }}
-                className="flex items-center gap-4 bg-slate-900/40 border border-slate-700/40 rounded-xl p-4 opacity-60"
+                className="flex items-center gap-4 bg-slate-900/40 border border-slate-700/40 rounded-xl p-4 opacity-75"
               >
                 <div className="text-3xl grayscale">{ach.emoji}</div>
                 <div className="flex-1">
@@ -115,9 +134,24 @@ export default function AchievementsScreen() {
                     {ach.name}
                   </div>
                   <div className="text-slate-500 text-xs">{ach.desc}</div>
-                  <div className="text-slate-600 text-xs mt-1 italic">
-                    Hint: {ach.condition}
-                  </div>
+                  {!norm(ach.desc).includes(norm(ach.condition)) && (
+                    <div className="text-slate-600 text-xs mt-1 italic">
+                      Hint: {ach.condition}
+                    </div>
+                  )}
+                  {(() => {
+                    const pr = progressFor(ach.id, state);
+                    if (!pr) return null;
+                    const [cur, max] = [Math.min(pr[0], pr[1]), pr[1]];
+                    return (
+                      <div className="mt-2 flex items-center gap-2">
+                        <div className="flex-1 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                          <div className="h-full bg-yellow-500/70 rounded-full" style={{ width: `${(cur / max) * 100}%` }} />
+                        </div>
+                        <span className="text-[10px] mono text-slate-500">{cur}/{max}</span>
+                      </div>
+                    );
+                  })()}
                 </div>
                 <div className="text-slate-600 text-xl">🔒</div>
               </motion.div>

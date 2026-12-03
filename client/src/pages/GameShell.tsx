@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { useGame } from '../contexts/GameContext';
 import TitleScreen from './screens/TitleScreen';
 import HubScreen from './screens/HubScreen';
+import LevelUpCelebration from '../components/LevelUpCelebration';
 const RegisterScreen = lazy(() => import('./screens/RegisterScreen'));
 const AvatarScreen = lazy(() => import('./screens/AvatarScreen'));
 const MissionScreen = lazy(() => import('./screens/MissionScreen'));
@@ -68,6 +69,7 @@ export default function GameShell() {
       <Suspense fallback={<ScreenLoading />}>
         {screens[state.screen] || <TitleScreen />}
       </Suspense>
+      <LevelUpCelebration />
     </div>
   );
 }
