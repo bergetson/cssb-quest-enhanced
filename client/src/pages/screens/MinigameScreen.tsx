@@ -5,143 +5,79 @@ import { toast } from 'sonner';
 import { minigameCreditReward } from '../../lib/gameplayUtils';
 import { accentText } from '../../lib/colors';
 
-// ─── Figarelli Tic-Tac-Toe ──────────────────────────────────────────────────
-// LTC Figarelli uses unnecessarily large words. Win for 35 CR.
-
-const FIGARELLI_QUOTES = [
-  "I must say, your tactical disposition demonstrates a fundamental misapprehension of the stratification of risk.",
-  "Fascinating. Your maneuver exhibits a rather precipitous disregard for the operational calculus.",
-  "The synergistic confluence of your decisions is... suboptimal.",
-  "I've seen more sophisticated decision-making in a BOLC After Action Review.",
-  "Your positional paradigm lacks the requisite doctrinal underpinning.",
-  "Interesting. A most egregious miscalculation of the operational environment.",
-  "The stratification of risk you've undertaken here is, frankly, bewildering.",
-  "I would characterize your approach as a manifestation of cognitive dissonance.",
-  "Your strategic acumen appears inversely proportional to your confidence.",
-  "This is precisely the kind of substandard staff work that necessitates remediation.",
-];
-
-const FIGARELLI_WIN_QUOTES = [
-  "Checkmate, soldier. The stratification of risk was never in your favor.",
-  "A predictable outcome, given your propensity for suboptimal decision-making.",
-  "I anticipated this denouement with considerable prescience.",
-  "Your defeat is a manifestation of inadequate operational planning.",
-];
-
-const FIGARELLI_LOSE_QUOTES = [
-  "I... find myself in an unanticipated predicament. Well played.",
-  "Extraordinary. You've demonstrated an unprecedented stratification of competence.",
-  "I must recalibrate my assessment of your cognitive capabilities.",
-  "This outcome was... not within my operational parameters.",
-];
-
-function checkWinner(board: string[]): string | null {
-  const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
-  for (const [a,b,c] of lines) {
-    if (board[a] && board[a] === board[b] && board[a] === board[c]) return board[a];
-  }
-  return null;
-}
-
-function getBestMove(board: string[], player: string): number {
-  const opponent = player === 'X' ? 'O' : 'X';
-  function minimax(b: string[], isMax: boolean, depth: number): number {
-    const w = checkWinner(b);
-    if (w === player) return 10 - depth;
-    if (w === opponent) return depth - 10;
-    if (b.every(Boolean)) return 0;
-    const moves = b.map((v, i) => v ? -1 : i).filter(i => i >= 0);
-    if (isMax) {
-      let best = -Infinity;
-      for (const m of moves) { const nb = [...b]; nb[m] = player; best = Math.max(best, minimax(nb, false, depth + 1)); }
-      return best;
-    } else {
-      let best = Infinity;
-      for (const m of moves) { const nb = [...b]; nb[m] = opponent; best = Math.min(best, minimax(nb, true, depth + 1)); }
-      return best;
-    }
-  }
-  const moves = board.map((v, i) => v ? -1 : i).filter(i => i >= 0);
-  let best = -Infinity, bestMove = moves[0];
-  for (const m of moves) { const nb = [...board]; nb[m] = 'O'; const s = minimax(nb, false, 0); if (s > best) { best = s; bestMove = m; } }
-  return bestMove;
-}
+import { checkWinner, figarelliMove } from '../../lib/figarelli';
 
 function TicTacToe({ onScore }: { onScore: (s: number) => void }) {
+  const [mode, setMode] = useState<'warmup' | 'challenge'>('warmup');
   const [board, setBoard] = useState<string[]>(Array(9).fill(''));
-  const [turn, setTurn] = useState<'X' | 'O'>('X');
-  const [done, setDone] = useState(false);
-  const [winner, setWinner] = useState<string | null>(null);
-  const [scored, setScored] = useState(false);
   const [wins, setWins] = useState(0);
-  const [figarelliQuote, setFigarelliQuote] = useState(FIGARELLI_QUOTES[0]);
+  const [quote, setQuote] = useState("I brought my ninety-page opening book. For warm-ups I use the index.");
+  const winner = checkWinner(board);
+  const done = !!winner || board.every(Boolean);
+  const points = winner === 'X' ? 35 : !winner && done && mode === 'challenge' ? 18 : 0;
+  const started = board.some(Boolean);
 
   function handleClick(i: number) {
-    if (board[i] || done || turn !== 'X') return;
-    const nb = [...board]; nb[i] = 'X';
-    const w = checkWinner(nb);
-    if (w || nb.every(Boolean)) {
-      setBoard(nb); setWinner(w); setDone(true);
-      if (!scored) {
-        const pts = w === 'X' ? 35 : 0;
-        onScore(pts);
-        setScored(true);
-        if (w === 'X') setWins(x => x + 1);
-        setFigarelliQuote(w === 'X'
-          ? FIGARELLI_LOSE_QUOTES[Math.floor(Math.random() * FIGARELLI_LOSE_QUOTES.length)]
-          : FIGARELLI_WIN_QUOTES[Math.floor(Math.random() * FIGARELLI_WIN_QUOTES.length)]);
-      }
-      return;
+    if (board[i] || done) return;
+    const next = [...board];
+    next[i] = 'X';
+    if (checkWinner(next) === 'X') {
+      setQuote("Two lines to watch and only one pencil. Well played. May I keep the scorecard?");
+      setWins(count => count + 1);
+      onScore(35);
+    } else if (next.every(Boolean)) {
+      setQuote(mode === 'challenge'
+        ? "Nine squares, two pencils, no winner. I hereby certify this draw as yours."
+        : "A draw. My opening book calls for a second biscuit. Rematch?");
+      if (mode === 'challenge') onScore(18);
+    } else {
+      const reply = figarelliMove(next, mode);
+      next[reply] = 'O';
+      if (checkWinner(next)) setQuote("Three in a row. Here, take my pencil and trace the line I just finished.");
+      else if (reply === 4) setQuote("The center! Four lines cross my desk now. An administrative delight.");
+      else setQuote("Your move. Take your time. I have a whole margin left for notes.");
     }
-    // LTC Figarelli (AI) move — he mutters a quote after each move
-    const aiMove = getBestMove(nb, 'O');
-    nb[aiMove] = 'O';
-    setFigarelliQuote(FIGARELLI_QUOTES[Math.floor(Math.random() * FIGARELLI_QUOTES.length)]);
-    const w2 = checkWinner(nb);
-    setBoard(nb);
-    if (w2 || nb.every(Boolean)) {
-      setWinner(w2); setDone(true);
-      if (!scored) {
-        onScore(w2 === 'X' ? 35 : 0); setScored(true);
-        setFigarelliQuote(w2 === 'X'
-          ? FIGARELLI_LOSE_QUOTES[Math.floor(Math.random() * FIGARELLI_LOSE_QUOTES.length)]
-          : FIGARELLI_WIN_QUOTES[Math.floor(Math.random() * FIGARELLI_WIN_QUOTES.length)]);
-      }
-    } else setTurn('X');
+    setBoard(next);
   }
 
-  function reset() { setBoard(Array(9).fill('')); setTurn('X'); setDone(false); setWinner(null); setScored(false); setFigarelliQuote(FIGARELLI_QUOTES[0]); }
+  function startRound(nextMode: typeof mode) {
+    setMode(nextMode);
+    setBoard(Array(9).fill(''));
+    setQuote(nextMode === 'challenge'
+      ? "Opening book open. Hold me to a draw and I'll sign your scorecard."
+      : "Reading glasses on. I check each row from the top. A habit, I admit.");
+  }
 
   return (
-    <div className="animate-fade-in-up">
-      {/* Figarelli quote bubble */}
-      <div className="mil-card p-3 mb-4 border-yellow-400/20">
-        <div className="text-[10px] text-yellow-400 mono font-bold mb-1">🎖️ LTC FIGARELLI SAYS:</div>
-        <p className="text-xs text-slate-300 italic">"{figarelliQuote}"</p>
+    <div>
+      <div className="flex gap-2 mb-3" role="group" aria-label="Figarelli difficulty">
+        {(['warmup', 'challenge'] as const).map(level => (
+          <button key={level} aria-pressed={level === mode} disabled={started && !done}
+            className={`choice-btn text-center ${mode === level ? 'border-yellow-400 text-yellow-300' : ''}`}
+            onClick={() => startRound(level)}>{level === 'warmup' ? 'Warm-up' : 'Challenge'}</button>
+        ))}
       </div>
-      <div className="flex justify-between items-center mb-3">
-        <div className="text-xs text-slate-500 mono">Wins vs Figarelli: <span className="text-yellow-400 font-bold">{wins}</span></div>
-        <div className="text-xs text-slate-400 mono">
-          {done ? (winner === 'X' ? '🏆 WIN! +35 CR' : winner === 'O' ? '❌ FIGARELLI WINS' : '🤝 DRAW') : `Your turn (X)`}
-        </div>
+      <p className="text-sm mb-3">{mode === 'warmup'
+        ? 'Get three Xs in a row to win. Figarelli checks for immediate threats.'
+        : 'Figarelli plays perfectly. Fill the board without losing to earn a draw bonus.'}</p>
+      <div className="mil-card p-3 mb-4">
+        <div className="text-xs text-yellow-400 mono mb-1">LTC FIGARELLI</div>
+        <p className="text-sm italic" aria-live="polite">“{quote}”</p>
       </div>
       <div className="grid grid-cols-3 gap-2 max-w-[240px] mx-auto mb-4">
         {board.map((cell, i) => (
-          <button
-            key={i}
-            onClick={() => handleClick(i)}
-            className={`h-20 rounded-xl border text-3xl font-black transition-all ${
-              cell === 'X' ? 'border-cyan-400/60 bg-cyan-400/10 text-cyan-400' :
-              cell === 'O' ? 'border-red-400/60 bg-red-400/10 text-red-400' :
-              'border-white/10 bg-white/3 hover:border-white/20 hover:bg-white/6'
-            }`}
-            style={{ fontFamily: 'Rajdhani, sans-serif' }}
-          >
+          <button key={i} disabled={!!cell || done} onClick={() => handleClick(i)}
+            aria-label={`Row ${Math.floor(i / 3) + 1}, column ${i % 3 + 1}, ${cell || 'empty'}`}
+            className={`h-16 rounded-xl border text-3xl font-black ${cell === 'X' ? 'text-cyan-400' : 'text-red-400'}`}>
             {cell}
           </button>
         ))}
       </div>
-      {done && <MilButton color="cyan" className="w-full" onClick={reset}>PLAY AGAIN</MilButton>}
+      <p className="text-sm mb-3" role="status">
+        {done ? (winner === 'X' ? 'You win!' : winner === 'O' ? 'Figarelli wins.' : 'Draw.')
+          : 'Your turn (X).'} {points > 0 && `+${minigameCreditReward(points)} CR`} · Wins this visit: {wins}
+      </p>
+      {done && <MilButton color="cyan" className="w-full" onClick={() => startRound(mode)}>PLAY AGAIN</MilButton>}
     </div>
   );
 }
@@ -156,6 +92,10 @@ function TimingChallenge({ onScore }: { onScore: (s: number) => void }) {
   const [attempts, setAttempts] = useState(0);
   const [best, setBest] = useState<number | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (timerRef.current !== null) clearTimeout(timerRef.current);
+  }, []);
 
   function start() {
     setPhase('waiting');
@@ -177,7 +117,7 @@ function TimingChallenge({ onScore }: { onScore: (s: number) => void }) {
     setAttempts(a => a + 1);
     const diff = Math.abs(e - target);
     const score = Math.max(0, 30 - Math.floor(diff / 40));
-    if (!best || diff < Math.abs(best - target)) setBest(e);
+    if (best === null || diff < Math.abs(best - target)) setBest(e);
     onScore(score);
     toast.info(`${e}ms — target: ${target}ms — diff: ${diff}ms — +${score} pts`);
   }
@@ -185,10 +125,17 @@ function TimingChallenge({ onScore }: { onScore: (s: number) => void }) {
   return (
     <div className="animate-fade-in-up text-center">
       <div className="text-xs text-slate-500 mono mb-2">Stop as close to <span className="text-yellow-400 font-bold">{target}ms</span> as possible</div>
-      <div className="text-xs text-slate-600 mono mb-4">Attempts: {attempts} | Best: {best ? `${best}ms` : '—'}</div>
-      <div
+      <div className="text-xs text-slate-600 mono mb-4">Attempts: {attempts} | Best: {best !== null ? `${best}ms` : '—'}</div>
+      <div className="mil-card p-3 mb-4 text-left">
+        <div className="text-xs text-green-400 mono">CPT KYLE MEADLEE</div>
+        <p className="text-sm italic" aria-live="polite">{phase !== 'done'
+          ? '“I count in coffee sips. You might prefer seconds. Start counting when the pad turns green.”'
+          : elapsed === target ? '“Right on the millisecond. I’m framing that stopwatch.”'
+          : `“${Math.abs(elapsed - target)} ms ${elapsed < target ? 'early. Hold that last beat a little longer' : 'late. Cut the last beat short'} next time.”`}</p>
+      </div>
+      <button type="button" disabled={phase === 'done'}
         onClick={phase === 'idle' ? start : stop}
-        className={`h-32 rounded-2xl border-2 flex items-center justify-center text-xl font-black cursor-pointer transition-all select-none ${
+        className={`w-full h-32 rounded-2xl border-2 flex items-center justify-center text-xl font-black cursor-pointer transition-all select-none ${
           phase === 'idle' ? 'border-slate-600 bg-slate-800 text-slate-400 hover:border-slate-500' :
           phase === 'waiting' ? 'border-yellow-400/40 bg-yellow-400/5 text-yellow-400 animate-pulse' :
           phase === 'go' ? 'border-emerald-400/60 bg-emerald-400/10 text-emerald-400 animate-pulse' :
@@ -200,7 +147,7 @@ function TimingChallenge({ onScore }: { onScore: (s: number) => void }) {
          phase === 'waiting' ? 'WAIT...' :
          phase === 'go' ? 'STOP!' :
          `${elapsed}ms`}
-      </div>
+      </button>
       {phase === 'done' && (
         <div className="mt-3">
           <MilButton color="cyan" className="w-full" onClick={() => setPhase('idle')}>TRY AGAIN</MilButton>
@@ -929,8 +876,8 @@ const GAMES = [
   { id: 'convoy', name: 'CONVOY COMMANDER', emoji: '🚛', desc: 'Load the LOGPAC. Prioritize critical cargo. No overloading.', color: 'orange', difficulty: 'MEDIUM' },
   { id: 'trivia', name: 'STAFF TRIVIA BLITZ', emoji: '🧠', desc: '10 questions. 15 seconds each. Speed bonus applies.', color: 'purple', difficulty: 'HARD' },
   { id: 'math', name: 'MATH SPRINT', emoji: '🧮', desc: '60-second sustainment math blitz. Streak multiplier.', color: 'green', difficulty: 'HARD' },
-  { id: 'ttt', name: 'TIC-TAC-TOE vs FIGARELLI', emoji: '⭕', desc: 'Beat LTC Figarelli. He will use unnecessarily large words.', color: 'cyan', difficulty: 'EASY' },
-  { id: 'timing', name: 'TIMING CHALLENGE', emoji: '⏱️', desc: 'Stop the timer at the exact target time.', color: 'gold', difficulty: 'MEDIUM' },
+  { id: 'ttt', name: 'TIC-TAC-TOE vs FIGARELLI', emoji: '⭕', desc: 'Warm up with Figarelli or challenge his opening book.', color: 'cyan', difficulty: 'EASY' },
+  { id: 'timing', name: 'TIMING CHALLENGE', emoji: '⏱️', desc: 'Find your rhythm with CPT Kyle Meadlee.', color: 'gold', difficulty: 'MEDIUM' },
   { id: 'bash', name: 'BASH RESOURCE BATTLE', emoji: '♟️', desc: 'Outmaneuver SSG Bash. He quotes historic generals. Win for a small credit payout.', color: 'orange', difficulty: 'MEDIUM' },
 ] as const;
 
@@ -979,9 +926,9 @@ export default function MinigameScreen() {
         {!active ? (
           <div className="grid gap-3">
             {GAMES.map(g => (
-              <div
+              <button type="button"
                 key={g.id}
-                className="mil-card p-4 cursor-pointer hover:-translate-y-0.5 transition-transform"
+                className="mil-card text-left p-4 cursor-pointer hover:-translate-y-0.5 transition-transform"
                 onClick={() => setActive(g.id)}
               >
                 <div className="flex items-center gap-4">
@@ -995,7 +942,7 @@ export default function MinigameScreen() {
                   </div>
                   <MilTag color={g.color}>PLAY</MilTag>
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         ) : (
