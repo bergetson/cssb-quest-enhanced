@@ -7,8 +7,8 @@ export default function SecretScreen() {
   if (!state.secret) {
     return (
       <ScreenWrap>
-        <div className="flex items-center justify-center min-h-screen">
-          <div className="text-center">
+        <div className="flex items-center justify-center min-h-[70vh] px-6">
+          <div className="text-center max-w-sm">
             <div className="text-4xl mb-4">🔒</div>
             <div className="text-slate-500 mono text-sm">Access denied. Purchase the secret phrase from the Supply Depot.</div>
             <button onClick={() => dispatch({ type: 'SET_SCREEN', screen: 'hub' })} className="mt-4 text-xs text-slate-600 mono hover:text-slate-300">← BACK</button>

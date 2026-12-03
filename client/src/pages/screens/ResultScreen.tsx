@@ -37,7 +37,13 @@ export default function ResultScreen() {
     FAILED: { title: '❌ FAILED — REMEDIATION REQUIRED', msg: `Below ${Math.round(passThreshold * 100)}%. Next mission is locked. Return to the reference materials and replay. The staff depends on you.` },
   };
 
-  const gMsg = gradeMessages[g] || gradeMessages.FAILED;
+  // A grade can sit below this difficulty's pass gate (e.g. BRONZE at 60% with a 70% gate).
+  // Never tell the player they passed when the next mission is still locked.
+  const gMsg = passed
+    ? (gradeMessages[g] || gradeMessages.FAILED)
+    : g === 'FAILED' || !g
+      ? gradeMessages.FAILED
+      : { title: `${g} — BELOW THE ${Math.round(passThreshold * 100)}% PASS GATE`, msg: gradeMessages.FAILED.msg };
 
   return (
     <ScreenWrap>

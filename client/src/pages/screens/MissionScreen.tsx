@@ -495,6 +495,7 @@ export default function MissionScreen() {
   const [choiceResult, setChoiceResult] = useState<{ choice: Choice; index: number } | null>(null);
   const [missionScore, setMissionScore] = useState(state.scores[mission?.id] || 0);
   const [fx, setFx] = useState<PositiveFxData | null>(null);
+  const [garyRevealed, setGaryRevealed] = useState<string | null>(null);
   const streakBonusRef = useRef(0);
   const inputStartRef = useRef<number>(Date.now());
   const inputRef = useRef<HTMLDivElement>(null);
@@ -510,7 +511,7 @@ export default function MissionScreen() {
   // Cosmetic comments
   const COSMETIC_COMMENTS: Record<string, string> = {
     iron_man_mustache: '"Looking sharp, soldier. Very Stark." — CPT Berget',
-    funny_hat: '"The stratification of risk inherent in that headgear is... considerable." — LTC Figarelli',
+    funny_hat: '"The stratification of risk inherent in that headgear is... considerable." — LTC Figarelle',
     aviator_glasses: '"You look like a pilot. You are not a pilot." — SGM',
     beret: '"Now THAT is a beret. Morale improved." — Staff',
     coffee_mug: '"Morale improved. Carry on." — Everyone',
@@ -555,6 +556,25 @@ export default function MissionScreen() {
   const totalSteps = mission.steps.length;
   const isLastStep = state.stepIndex >= totalSteps - 1;
 
+  // Red Bull: +20% XP on the next correct answer, then the boost is spent.
+  function boostXp(amount: number) {
+    if (!state.redbullBoost) return amount;
+    dispatch({ type: 'CLEAR_REDBULL_BOOST' });
+    const boosted = Math.round(amount * 1.2);
+    toast.success(`⚡ Red Bull boost: +${boosted - amount} XP`);
+    return boosted;
+  }
+
+  const garyAvailable = (state.inventory.gary_weather || 0) > 0 && !diff.noSaves;
+  const stepKey = `${state.missionIndex}:${state.stepIndex}`;
+
+  function revealWithGary() {
+    if (!garyAvailable || garyRevealed === stepKey) return;
+    dispatch({ type: 'USE_ITEM', itemId: 'gary_weather' });
+    setGaryRevealed(stepKey);
+    toast.info("🌧️ LT Gary's forecast: 100% chance the highlighted answer is right.");
+  }
+
   function handleChoice(picked: Choice, pickedIdx: number) {
     if (choiceResult) return;
     let choice = picked;
@@ -584,7 +604,7 @@ export default function MissionScreen() {
       const bonus = si.active ? Math.round(score * si.bonusPct / 100) : 0;
       const newStreak = state.streak + 1;
       dispatch({ type: 'ADD_STREAK' });
-      dispatch({ type: 'ADD_XP', amount: 15 + bonus });
+      dispatch({ type: 'ADD_XP', amount: boostXp(15 + bonus) });
       if (bonus > 0) streakBonusRef.current += bonus;
       // Reduce chaos slightly on correct answer
       dispatch({ type: 'REDUCE_CHAOS', amount: 3 });
@@ -605,7 +625,11 @@ export default function MissionScreen() {
       // Maybe trigger chaos event
       if (shouldTrigger(30)) {
         const evt = getRandomEvent();
-        if (evt) {
+        if (evt && evt.effect !== 'bonus' && (state.inventory.snedigar_insurance || 0) > 0) {
+          dispatch({ type: 'USE_ITEM', itemId: 'snedigar_insurance' });
+          dispatch({ type: 'ADD_XP', amount: 20 });
+          toast.success(`🛡️ Snedigar Insurance paid out: "${evt.name}" cancelled, +20 XP.`);
+        } else if (evt) {
           setTimeout(() => setActiveChaosEvent(evt), 800);
           // Apply chaos event effect
           if (evt.effect === 'xp-10') dispatch({ type: 'ADD_XP', amount: -10 });
@@ -633,6 +657,8 @@ export default function MissionScreen() {
     let correct = 0;
     const lines: string[] = [];
     const saves: string[] = [];
+    let wrenchUsed = 0;
+    let favorUsed = 0;
 
     for (const f of step.fields) {
       const raw = inputValues[f.id] || '';
@@ -657,6 +683,16 @@ export default function MissionScreen() {
           dispatch({ type: 'USE_ITEM', itemId: 'mercy' });
           ok = true;
           saves.push('🃏 Mercy Card corrected one entry.');
+        } else if ((state.inventory.berget_wrench || 0) - wrenchUsed > 0) {
+          dispatch({ type: 'USE_ITEM', itemId: 'berget_wrench' });
+          wrenchUsed++;
+          ok = true;
+          saves.push("🛠️ CPT Berget's Magic Wrench fixed one entry.");
+        } else if ((state.inventory.e4_truck_favor || 0) - favorUsed > 0) {
+          dispatch({ type: 'USE_ITEM', itemId: 'e4_truck_favor' });
+          favorUsed++;
+          ok = true;
+          saves.push('🤝 The E4 Mafia called in a favor and fixed one entry.');
         } else if (state.e4 && Math.random() < 0.35) {
           ok = true;
           saves.push('🤝 E4 Mafia quietly fixed one number.');
@@ -688,7 +724,7 @@ export default function MissionScreen() {
       const speedBonus = fast ? Math.max(5, Math.round(score * 0.2)) : 0;
       const newStreak = state.streak + 1;
       dispatch({ type: 'ADD_STREAK' });
-      dispatch({ type: 'ADD_XP', amount: Math.round(score / 2) + bonus + speedBonus });
+      dispatch({ type: 'ADD_XP', amount: boostXp(Math.round(score / 2) + bonus + speedBonus) });
       if (bonus > 0) streakBonusRef.current += bonus;
       if (speedBonus > 0) streakBonusRef.current += speedBonus;
       playSfx(newStreak >= 2 ? 'streak' : 'correct');
@@ -741,8 +777,14 @@ export default function MissionScreen() {
       const xpEarned = state.xpDoubleNext ? xpBase * 2 : xpBase;
       dispatch({ type: 'ADD_XP', amount: xpEarned });
       // Consume one-time power-ups
-      if (state.gibsonStar) dispatch({ type: 'SET_GAME_FLAG', flag: 'gibsonStar', value: false });
-      if (state.xpDoubleNext) dispatch({ type: 'SET_GAME_FLAG', flag: 'xpDoubleNext', value: false });
+      if (state.gibsonStar) {
+        dispatch({ type: 'USE_ITEM', itemId: 'gibson_star' });
+        dispatch({ type: 'SET_GAME_FLAG', flag: 'gibsonStar', value: false });
+      }
+      if (state.xpDoubleNext) {
+        dispatch({ type: 'USE_ITEM', itemId: 'whitehead_op' });
+        dispatch({ type: 'SET_GAME_FLAG', flag: 'xpDoubleNext', value: false });
+      }
       if (loot.bonusCard) {
         // Free grant (cost 0) — BUY_ITEM wires the card into the right counter
         dispatch({ type: 'BUY_ITEM', itemId: loot.bonusCard, cost: 0 });
@@ -896,7 +938,6 @@ export default function MissionScreen() {
                 <span className="text-[10px] text-slate-500 mono">FMC Cargo: {s.fmcCargo}</span>
                 <span className="text-[10px] text-slate-600">|</span>
                 <span className="text-[10px] text-cyan-400 mono font-bold">Qualified Drivers: {s.driverAvail}</span>
-                {state.e4FavorUsed && <span className="text-[10px] text-lime-400 mono">| E4 Mafia: +1 FMC</span>}
               </div>
             </div>
           </div>
@@ -915,19 +956,30 @@ export default function MissionScreen() {
         {/* CHOICE STEP */}
         {step.kind === 'choice' && step.choices && (
           <div className="animate-fade-in-up">
-            <div className="text-xs text-slate-600 mono mb-3">// SELECT YOUR ACTION</div>
+            <div className="flex items-center justify-between gap-3 mb-3">
+              <div className="text-xs text-slate-600 mono">// SELECT YOUR ACTION</div>
+              {garyAvailable && !choiceResult && garyRevealed !== stepKey && (
+                <button
+                  onClick={revealWithGary}
+                  className="text-[10px] mono px-2.5 py-1 rounded-full border border-cyan-400/40 text-cyan-300 hover:bg-cyan-400/10 transition-colors"
+                >
+                  🌧️ USE LT GARY'S REPORT ({state.inventory.gary_weather})
+                </button>
+              )}
+            </div>
             {visibleChoices.map((c, i) => {
               const isSelected = choiceResult?.index === i;
               const isCorrect = choiceResult && c.correct && choiceResult.index === i;
               const isWrong = choiceResult && choiceResult.index === i && !c.correct;
               const isRevealedCorrect = choiceResult && c.correct && choiceResult.index !== i;
+              const isForecast = !choiceResult && c.correct && garyRevealed === stepKey;
 
               return (
                 <button
                   key={i}
                   onClick={() => handleChoice(c, i)}
                   disabled={!!choiceResult}
-                  className={`choice-btn ${isCorrect ? 'correct' : isWrong ? 'wrong' : isRevealedCorrect ? 'correct opacity-60' : ''}`}
+                  className={`choice-btn ${isCorrect ? 'correct' : isWrong ? 'wrong' : isRevealedCorrect ? 'correct opacity-60' : isForecast ? 'ring-2 ring-cyan-400/70' : ''}`}
                 >
                   <span className="text-xs text-slate-500 mono mr-2">{String.fromCharCode(65 + i)}.</span>
                   {c.text}

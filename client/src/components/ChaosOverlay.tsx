@@ -40,7 +40,7 @@ export function ChaosOverlay({ onDismiss, event }: ChaosOverlayProps) {
       // Award achievement
       dispatch({ type: 'ADD_ACHIEVEMENT', achievement: {
         id: 'gibson_blessed', name: 'Brilliant at the Basics',
-        desc: 'BG Gibson visited during a chaos event.',
+        desc: 'MG Gibson visited during a chaos event.',
         emoji: '⭐', earnedAt: Date.now(),
       }});
     } else if (event.id === 'bailey_candy') {
@@ -141,7 +141,7 @@ export function ChaosOverlay({ onDismiss, event }: ChaosOverlayProps) {
                 "{quote}"
               </p>
               <p className="text-xs text-center mt-2 text-slate-400">
-                — {isGibson ? 'BG Gibson' : 'GEN Moreni'}
+                — {isGibson ? 'MG Gibson' : 'GEN Moreni'}
               </p>
             </div>
           )}

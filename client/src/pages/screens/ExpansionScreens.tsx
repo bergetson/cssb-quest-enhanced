@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Crosshair, Plane, Radar, Rocket, Target, Truck } from 'lucide-react';
 import { useGame } from '../../contexts/GameContext';
 import {
   ScreenWrap, MilCard, MilButton, MilTag, SectionTitle, ProgressBar, Divider,
@@ -167,7 +168,17 @@ function ModuleHeader({
   color?: string;
   onBack?: () => void;
 }) {
+  const { dispatch } = useGame();
   return (
+    <>
+    {!onBack && (
+      <button
+        onClick={() => dispatch({ type: 'SET_SCREEN', screen: 'hub' })}
+        className="text-xs text-slate-500 mono mb-4 hover:text-slate-300 transition-colors"
+      >
+        ← HUB
+      </button>
+    )}
     <div className={`mil-card mil-card-${color} p-5 mb-5 animate-fade-in-up relative overflow-hidden`}>
       <div className="absolute inset-0 expansion-grid opacity-30" />
       <div className="relative flex items-start justify-between gap-4">
@@ -181,6 +192,7 @@ function ModuleHeader({
         {onBack && <MilButton color={color} size="sm" onClick={onBack}>BACK</MilButton>}
       </div>
     </div>
+    </>
   );
 }
 
@@ -472,18 +484,18 @@ export function WarriorTaskArcadeScreen() {
         <ModuleHeader
           eyebrow="ARCADE TRAINING"
           title="Warrior Task Arcade"
-          subtitle="Short, replayable tactical decision reps with timers, AARs, XP, streaks, badges, and framework cards for future expansion."
+          subtitle="Short, replayable tactical decision reps with timers, after-action reviews, XP, streaks and badges."
           color="green"
         />
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-5">
-          {warriorGames.map(item => {
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-6">
+          {warriorGames.filter(item => item.playable).map(item => {
             const ids = warriorScenarios.filter(s => s.gameId === item.id).map(s => s.id);
             const best = Math.max(0, ...ids.map(id => progress.bestScores[id] || 0));
             const pct = completionPercent(progress, ids);
             return (
-              <MilCard key={item.id} color={item.playable ? 'green' : ''} className="p-4">
+              <MilCard key={item.id} color="green" className="p-4">
                 <div className="flex items-start justify-between gap-2">
-                  <MilTag color={item.playable ? 'green' : 'orange'}>{item.playable ? 'PLAYABLE' : 'DATA SLOT'}</MilTag>
+                  <MilTag color="green">{item.category.toUpperCase()}</MilTag>
                   <span className="text-[10px] mono text-slate-500">BEST {best}%</span>
                 </div>
                 <h3 className="text-xl font-black text-slate-100 mt-3" style={{ fontFamily: 'Rajdhani, sans-serif' }}>{item.title}</h3>
@@ -491,37 +503,89 @@ export function WarriorTaskArcadeScreen() {
                 <div className="mt-3">
                   <ProgressBar value={pct} max={100} label={`Completion ${pct}%`} />
                 </div>
-                <MilButton color={item.playable ? 'green' : 'orange'} className="w-full mt-4" onClick={() => setGame(item)}>
-                  {item.playable ? 'ENTER MINI-GAME' : 'VIEW FRAMEWORK'}
+                <MilButton color="green" className="w-full mt-4" onClick={() => setGame(item)}>
+                  START DRILL
                 </MilButton>
               </MilCard>
             );
           })}
         </div>
+
+        {warriorGames.some(item => !item.playable) && (
+          <section aria-labelledby="warrior-upcoming">
+            <h2 id="warrior-upcoming" className="text-[10px] mono tracking-[0.25em] text-slate-500 mb-2">// IN DEVELOPMENT</h2>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              {warriorGames.filter(item => !item.playable).map(item => (
+                <div key={item.id} className="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-white/[0.02] px-3 py-2.5">
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-slate-300 truncate" style={{ fontFamily: 'Rajdhani, sans-serif' }}>{item.title}</div>
+                    <div className="text-[10px] mono text-slate-600">{item.category}</div>
+                  </div>
+                  <span className="text-[9px] mono tracking-widest text-slate-600 shrink-0">SOON</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </ScreenWrap>
   );
 }
 
-function AssetVisual({ asset, silhouette = false }: { asset: OpforAsset; silhouette?: boolean }) {
+function assetIcon(category: string) {
+  const c = category.toLowerCase();
+  if (c.includes('air defense')) return Radar;
+  if (c.includes('rocket')) return Rocket;
+  if (c.includes('artillery')) return Target;
+  if (c.includes('aircraft') || c.includes('uas') || c.includes('helicopter') || c.includes('munition')) return Plane;
+  if (c.includes('truck') || c.includes('utility')) return Truck;
+  return Crosshair;
+}
+
+/**
+ * Picture of an asset. When no photo is available, quiz modes show recognition
+ * cues only (never the name or category, which are the answers), and the
+ * library shows a category card.
+ */
+function AssetVisual({ asset, silhouette = false, quiz = false }: { asset: OpforAsset; silhouette?: boolean; quiz?: boolean }) {
   const [failed, setFailed] = useState(false);
   if (asset.image && !failed) {
     return (
       <div className="asset-visual">
         <img
           src={asset.image}
-          alt={asset.name}
+          alt={quiz ? 'Unidentified asset' : asset.name}
           className={silhouette ? 'asset-img silhouette-img' : 'asset-img'}
           onError={() => setFailed(true)}
         />
       </div>
     );
   }
+  if (quiz || silhouette) {
+    const cues = asset.recognitionFeatures.slice(0, silhouette ? 2 : 3);
+    return (
+      <div className={`asset-placeholder ${silhouette ? 'asset-silhouette' : ''}`}>
+        <div>
+          <div className="text-[10px] mono tracking-[0.2em] text-slate-500 mb-3">
+            {silhouette ? 'LIMITED OBSERVATION' : 'OBSERVATION REPORT'}
+          </div>
+          <ul className="text-sm text-slate-200 space-y-1.5 text-left inline-block">
+            {cues.map(cue => (
+              <li key={cue} className="flex gap-2"><span className="text-cyan-400">▸</span>{cue}</li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    );
+  }
+  const Icon = assetIcon(asset.category);
   return (
-    <div className={`asset-placeholder ${silhouette ? 'asset-silhouette' : ''}`}>
-      <div className="text-[10px] mono tracking-[0.2em] text-slate-600">{silhouette ? 'SILHOUETTE' : 'PLACEHOLDER IMAGE'}</div>
-      <div className="text-2xl font-black text-cyan-300 mt-2" style={{ fontFamily: 'Rajdhani, sans-serif' }}>{asset.name}</div>
-      <div className="text-xs text-slate-500 mt-1">{asset.category}</div>
+    <div className="asset-placeholder">
+      <div>
+        <Icon size={34} strokeWidth={1.6} className="mx-auto text-cyan-300/80" />
+        <div className="text-xl font-black text-slate-100 mt-2" style={{ fontFamily: 'Rajdhani, sans-serif' }}>{asset.name}</div>
+        <div className="text-[10px] mono tracking-[0.18em] text-slate-500 mt-1">{asset.category.toUpperCase()}</div>
+      </div>
     </div>
   );
 }
@@ -680,8 +744,8 @@ export function OpforRecognitionScreen() {
       <ScreenWrap>
         <div className="max-w-4xl mx-auto px-4 py-6">
           <ModuleHeader eyebrow="OPFOR RECOGNITION" title="Flashcard Mode" subtitle="Identify category, faction, likely model, and confidence." color="red" onBack={() => setMode('hub')} />
-          <MilCard className="p-4 mb-4"><AssetVisual asset={asset} /></MilCard>
-          <RecognitionQuestion title="Category" seed={`flash-category:${asset.id}:${index}`} options={categoryPool.filter(item => item === asset.category || ['Main Battle Tank', 'Infantry Fighting Vehicle', 'Air Defense', 'Tactical Truck', 'Unknown / Not enough information'].includes(item)).slice(0, 5)} value={answers.category} onPick={value => setAnswers({ ...answers, category: value })} />
+          <MilCard className="p-4 mb-4"><AssetVisual asset={asset} quiz /></MilCard>
+          <RecognitionQuestion title="Category" seed={`flash-category:${asset.id}:${index}`} options={[asset.category, ...shuffleWithSeed(categoryPool.filter(item => item !== asset.category && !item.startsWith('Unknown')), `cat-distractors:${asset.id}`).slice(0, 3), 'Unknown / Not enough information']} value={answers.category} onPick={value => setAnswers({ ...answers, category: value })} />
           <RecognitionQuestion title="Faction" seed={`flash-faction:${asset.id}:${index}`} options={['Russian', 'Chinese', 'UAS', 'Unknown']} value={answers.faction} onPick={value => setAnswers({ ...answers, faction: value })} />
           <RecognitionQuestion title="Likely Model" seed={`flash-model:${asset.id}:${index}`} options={modelOptions} value={answers.model} onPick={value => setAnswers({ ...answers, model: value })} />
           <RecognitionQuestion title="Confidence" seed={`flash-confidence:${asset.id}:${index}`} options={['High', 'Medium', 'Low']} value={answers.confidence} onPick={value => setAnswers({ ...answers, confidence: value })} />

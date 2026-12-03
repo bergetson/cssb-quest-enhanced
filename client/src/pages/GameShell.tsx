@@ -1,31 +1,30 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { useGame } from '../contexts/GameContext';
 import TitleScreen from './screens/TitleScreen';
-import RegisterScreen from './screens/RegisterScreen';
-import AvatarScreen from './screens/AvatarScreen';
 import HubScreen from './screens/HubScreen';
-import MissionScreen from './screens/MissionScreen';
-import ResultScreen from './screens/ResultScreen';
-import StoreScreen from './screens/StoreScreen';
-import NotebookScreen from './screens/NotebookScreen';
-import CertificateScreen from './screens/CertificateScreen';
-import SecretScreen from './screens/SecretScreen';
-import RolesScreen from './screens/RolesScreen';
-import RefScreen from './screens/RefScreen';
-import CalcScreen from './screens/CalcScreen';
-import DailyScreen from './screens/DailyScreen';
-import MinigameScreen from './screens/MinigameScreen';
-import LeaderboardScreen from './screens/LeaderboardScreenCodex';
-import PptBossScreen from './screens/PptBossScreen';
-import DorvalCallScreen from './screens/DorvalCallScreen';
-import AchievementsScreen from './screens/AchievementsScreen';
-import {
-  ConvoyPlannerScreen,
-  DscaMissionsScreen,
-  NewSoldierScreen,
-  OpforRecognitionScreen,
-  WarriorTaskArcadeScreen,
-} from './screens/ExpansionScreens';
+const RegisterScreen = lazy(() => import('./screens/RegisterScreen'));
+const AvatarScreen = lazy(() => import('./screens/AvatarScreen'));
+const MissionScreen = lazy(() => import('./screens/MissionScreen'));
+const ResultScreen = lazy(() => import('./screens/ResultScreen'));
+const StoreScreen = lazy(() => import('./screens/StoreScreen'));
+const NotebookScreen = lazy(() => import('./screens/NotebookScreen'));
+const CertificateScreen = lazy(() => import('./screens/CertificateScreen'));
+const SecretScreen = lazy(() => import('./screens/SecretScreen'));
+const RolesScreen = lazy(() => import('./screens/RolesScreen'));
+const RefScreen = lazy(() => import('./screens/RefScreen'));
+const CalcScreen = lazy(() => import('./screens/CalcScreen'));
+const DailyScreen = lazy(() => import('./screens/DailyScreen'));
+const MinigameScreen = lazy(() => import('./screens/MinigameScreen'));
+const LeaderboardScreen = lazy(() => import('./screens/LeaderboardScreenCodex'));
+const PptBossScreen = lazy(() => import('./screens/PptBossScreen'));
+const DorvalCallScreen = lazy(() => import('./screens/DorvalCallScreen'));
+const AchievementsScreen = lazy(() => import('./screens/AchievementsScreen'));
+const expansion = () => import('./screens/ExpansionScreens');
+const ConvoyPlannerScreen = lazy(() => expansion().then(m => ({ default: m.ConvoyPlannerScreen })));
+const DscaMissionsScreen = lazy(() => expansion().then(m => ({ default: m.DscaMissionsScreen })));
+const NewSoldierScreen = lazy(() => expansion().then(m => ({ default: m.NewSoldierScreen })));
+const OpforRecognitionScreen = lazy(() => expansion().then(m => ({ default: m.OpforRecognitionScreen })));
+const WarriorTaskArcadeScreen = lazy(() => expansion().then(m => ({ default: m.WarriorTaskArcadeScreen })));
 
 export default function GameShell() {
   const { state } = useGame();
@@ -66,7 +65,17 @@ export default function GameShell() {
 
   return (
     <div className="min-h-screen bg-background">
-      {screens[state.screen] || <TitleScreen />}
+      <Suspense fallback={<ScreenLoading />}>
+        {screens[state.screen] || <TitleScreen />}
+      </Suspense>
+    </div>
+  );
+}
+
+function ScreenLoading() {
+  return (
+    <div className="min-h-screen grid place-items-center" role="status" aria-live="polite">
+      <div className="text-xs mono tracking-[0.3em] text-cyan-400/70 animate-pulse">LOADING…</div>
     </div>
   );
 }

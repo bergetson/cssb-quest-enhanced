@@ -1,12 +1,15 @@
 import { useGame } from '../../contexts/GameContext';
 import { ScreenWrap, MilButton, GradeBadge } from '../../components/GameUI';
+import { grade } from '../../lib/gameData';
 
 export default function CertificateScreen() {
   const { state, dispatch } = useGame();
   const completed = Object.keys(state.completed).length;
-  const totalScore = Object.values(state.missions).reduce((s, m) => s + m.score, 0);
-  const maxScore = Object.values(state.missions).reduce((s, m) => s + m.max, 0);
-  const overallGrade = maxScore > 0 ? (totalScore / maxScore >= 0.9 ? 'GOLD' : totalScore / maxScore >= 0.75 ? 'SILVER' : totalScore / maxScore >= 0.6 ? 'BRONZE' : 'FAILED') : 'BRONZE';
+  // Only passed missions count toward the certificate, graded with the same scale as missions.
+  const passed = Object.entries(state.missions).filter(([id]) => state.completed[id]).map(([, m]) => m);
+  const totalScore = passed.reduce((s, m) => s + m.score, 0);
+  const maxScore = passed.reduce((s, m) => s + m.max, 0);
+  const overallGrade = maxScore > 0 ? grade(totalScore, maxScore) : null;
   const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
 
   return (
@@ -45,8 +48,14 @@ export default function CertificateScreen() {
               {completed} OF 10 CAMPAIGN MISSIONS
             </div>
             <div className="flex items-center justify-center gap-3 mt-3">
-              <GradeBadge grade={overallGrade} />
-              <span className="text-sm text-slate-400">{totalScore}/{maxScore} points</span>
+              {overallGrade ? (
+                <>
+                  <GradeBadge grade={overallGrade} />
+                  <span className="text-sm text-slate-400">{totalScore}/{maxScore} points</span>
+                </>
+              ) : (
+                <span className="text-sm text-slate-500">Complete a mission to earn a grade.</span>
+              )}
             </div>
           </div>
 

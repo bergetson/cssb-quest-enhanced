@@ -6,20 +6,56 @@ import { toast } from 'sonner';
 
 // Items that can be "used" from inventory
 const USABLE_ITEMS: Record<string, { label: string; desc: string }> = {
-  redbull:         { label: 'Crack it open', desc: '+20% XP on next question, but +8 chaos' },
-  ray_card:        { label: 'Call in the favor', desc: 'SFC Ray saves your next wrong answer' },
-  mercy:           { label: 'Play the card', desc: 'Auto-corrects one wrong input answer' },
-  candy:           { label: 'Eat the candy', desc: '+5 chaos reduction. Mysteriously appeared.' },
+  coffee:            { label: 'Drink it', desc: '+15 Focus, +10 Clarity.' },
+  redbull:           { label: 'Crack it open', desc: '+20% XP on your next correct answer, +8 chaos.' },
+  moreni_blessing:   { label: 'Receive it', desc: '+20 to every stat.' },
+  pancheau_brief:    { label: 'Read it', desc: '+20 Clarity.' },
+  csm_good_stare:    { label: 'Deploy the stare', desc: 'Chaos meter drops to 0.' },
+  drinville_signal:  { label: 'Restore comms', desc: '-15 chaos, +10 Coordination.' },
+  tornado:           { label: 'Release it', desc: '+20 chaos, +30 XP.' },
+  candy:             { label: 'Eat the candy', desc: 'Reduces chaos by 5.' },
   iron_man_mustache: { label: 'Equip / Unequip', desc: 'CPT Berget will comment.' },
-  funny_hat:       { label: 'Equip / Unequip', desc: 'LTC Figarelli will use a big word.' },
-  aviator_glasses: { label: 'Equip / Unequip', desc: 'You look like a pilot. You are not.' },
-  beret:           { label: 'Equip / Unequip', desc: 'Morale improved.' },
-  coffee_mug:      { label: 'Equip / Unequip', desc: 'Everyone approves.' },
+  funny_hat:         { label: 'Equip / Unequip', desc: 'LTC Figarelle will use a big word.' },
+  aviator_glasses:   { label: 'Equip / Unequip', desc: 'You look like a pilot. You are not.' },
+  beret:             { label: 'Equip / Unequip', desc: 'Morale improved.' },
+  coffee_mug:        { label: 'Equip / Unequip', desc: 'Everyone approves.' },
   whiteboard_marker: { label: 'Equip / Unequip', desc: 'Does it have ink?' },
-  tornado:         { label: 'Release the tornado', desc: 'Chaos event — for entertainment purposes only.' },
-  coffee:          { label: 'Drink it', desc: '+15 Focus, +10 Clarity. You needed this.' },
-  e4_truck_favor:  { label: 'Call it in', desc: 'Make one NMC vehicle FMC. No questions asked.' },
 };
+
+// Items that work on their own during missions (shown with their effect, no button).
+const AUTO_ITEMS: Record<string, string> = {
+  ray_card: 'Automatically saves your next wrong answer.',
+  ray_favor: 'Automatically saves your next wrong answer.',
+  mercy: 'Automatically corrects your next wrong calculation entry.',
+  berget_wrench: 'Automatically corrects one wrong calculation entry.',
+  e4_truck_favor: 'Automatically corrects one wrong calculation entry.',
+  gary_weather: 'Use the button on a decision step to reveal the answer.',
+  snedigar_insurance: 'Cancels the next chaos event and pays +20 XP.',
+  notebook_pro: 'Notebook holds 200 entries.',
+  e4: 'Random chance to auto-fix one bad number per step.',
+  ppt_shield: 'Blocks CPT PowerPoint chaos events.',
+  kyle_calc: 'Formula hints shown on every difficulty.',
+  whitehead_op: 'Doubles XP from your next completed mission.',
+  gibson_star: 'Guarantees GOLD on your next completed mission.',
+  secret_phrase: 'Secret ending unlocked on the hub.',
+  battle_captain_hotline: '+10 Command and +10 Clarity (applied).',
+};
+
+// One-time purchases: buying again would only waste credits.
+function alreadyOwned(state: ReturnType<typeof useGame>['state'], itemId: string): string | null {
+  const flags: Record<string, boolean> = {
+    e4: state.e4,
+    ppt_shield: state.pptShield,
+    kyle_calc: state.kyleCalc,
+    secret_phrase: state.secret,
+    whitehead_op: state.xpDoubleNext,
+    gibson_star: state.gibsonStar,
+    notebook_pro: !!state.inventory.notebook_pro,
+  };
+  if (flags[itemId]) return 'You already have this active.';
+  if (COSMETIC_IDS.includes(itemId) && (state.inventory[itemId] || 0) > 0) return 'Already in your inventory. Equip it from the Inventory tab.';
+  return null;
+}
 
 const COSMETIC_IDS = ['iron_man_mustache', 'funny_hat', 'aviator_glasses', 'beret', 'coffee_mug', 'whiteboard_marker'];
 
@@ -42,8 +78,9 @@ export default function StoreScreen() {
       toast.error('Not enough credits. Earn more by completing missions.');
       return;
     }
-    if (item.id === 'e4' && state.e4) {
-      toast.info('E4 Mafia Alliance already active.');
+    const owned = alreadyOwned(state, item.id);
+    if (owned) {
+      toast.info(owned);
       return;
     }
     if (item.id === 'dorval_phone_call' && (state.storeItemsBought.includes(item.id) || state.achievements.dorval_call)) {
@@ -69,7 +106,7 @@ export default function StoreScreen() {
         dispatch({ type: 'SET_ACTIVE_COSMETIC', id: itemId });
         const comments: Record<string, string> = {
           iron_man_mustache: '🪖 "Looking sharp, soldier. Very Stark." — CPT Berget',
-          funny_hat: '🎩 "The stratification of risk inherent in that headgear is... considerable." — LTC Figarelli',
+          funny_hat: '🎩 "The stratification of risk inherent in that headgear is... considerable." — LTC Figarelle',
           aviator_glasses: '🕶️ "You look like a pilot. You are not a pilot." — SGM',
           beret: '🪖 "Now THAT is a beret. Morale improved." — Staff',
           coffee_mug: '☕ "Morale improved. Carry on." — Everyone',
@@ -80,9 +117,25 @@ export default function StoreScreen() {
       return;
     }
     if (itemId === 'redbull') {
+      if (state.redbullBoost) {
+        toast.info('A Red Bull boost is already active. Use it on a correct answer first.');
+        return;
+      }
       dispatch({ type: 'USE_ITEM', itemId: 'redbull' });
       dispatch({ type: 'ADD_CHAOS', amount: 8 });
-      toast.success('⚡ Red Bull consumed! +20% XP multiplier active. Chaos increased.');
+      toast.success('⚡ Red Bull consumed. Your next correct answer earns +20% XP. Chaos +8.');
+      return;
+    }
+    const instantToasts: Record<string, string> = {
+      coffee: '☕ Coffee down. +15 Focus, +10 Clarity.',
+      moreni_blessing: '🌲 GEN Moreni nods once. +20 to every stat.',
+      pancheau_brief: '📋 Five minutes, every question answered. +20 Clarity.',
+      csm_good_stare: '😐 CSM Good stares. The chaos leaves. Chaos meter reset to 0.',
+      drinville_signal: '📡 Comms restored on all four PACE methods. -15 chaos, +10 Coordination.',
+    };
+    if (instantToasts[itemId]) {
+      dispatch({ type: 'USE_ITEM', itemId });
+      toast.success(instantToasts[itemId]);
       return;
     }
     if (itemId === 'candy') {
@@ -93,8 +146,7 @@ export default function StoreScreen() {
     }
     if (itemId === 'tornado') {
       dispatch({ type: 'USE_ITEM', itemId: 'tornado' });
-      dispatch({ type: 'ADD_CHAOS', amount: 20 });
-      toast.info('🌪️ Tornado released! Specialist Morgan and Sergeant Kimball are thrilled. Chaos +20.');
+      toast.info('🌪️ Tornado released! SPC Morgan and SGT Kimball are thrilled. Chaos +20, XP +30.');
       return;
     }
     if (itemId === 'ray_card') {
@@ -299,8 +351,11 @@ export default function StoreScreen() {
                             <span className="text-xs text-yellow-400 mono">×{qty}</span>
                             {isEquipped && <MilTag color="gold">EQUIPPED</MilTag>}
                           </div>
-                          {usable && (
-                            <div className="text-xs text-slate-400 mt-0.5">{usable.desc}</div>
+                          {(usable || AUTO_ITEMS[id]) && (
+                            <div className="text-xs text-slate-400 mt-0.5">{usable ? usable.desc : AUTO_ITEMS[id]}</div>
+                          )}
+                          {!usable && AUTO_ITEMS[id] && (
+                            <div className="text-[10px] mono text-emerald-400/70 mt-0.5">AUTOMATIC</div>
                           )}
                         </div>
                         {usable && (

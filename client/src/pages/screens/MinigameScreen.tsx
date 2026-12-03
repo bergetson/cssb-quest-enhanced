@@ -5,8 +5,8 @@ import { toast } from 'sonner';
 import { minigameCreditReward } from '../../lib/gameplayUtils';
 import { accentText } from '../../lib/colors';
 
-// ─── Figarelli Tic-Tac-Toe ──────────────────────────────────────────────────
-// LTC Figarelli uses unnecessarily large words. Win for 35 CR.
+// ─── Figarelle Tic-Tac-Toe ──────────────────────────────────────────────────
+// LTC Figarelle uses unnecessarily large words. Win for 35 CR.
 
 const FIGARELLI_QUOTES = [
   "I must say, your tactical disposition demonstrates a fundamental misapprehension of the stratification of risk.",
@@ -74,7 +74,7 @@ function TicTacToe({ onScore }: { onScore: (s: number) => void }) {
   const [winner, setWinner] = useState<string | null>(null);
   const [scored, setScored] = useState(false);
   const [wins, setWins] = useState(0);
-  const [figarelliQuote, setFigarelliQuote] = useState(FIGARELLI_QUOTES[0]);
+  const [figarelliQuote, setFigarelleQuote] = useState(FIGARELLI_QUOTES[0]);
 
   function handleClick(i: number) {
     if (board[i] || done || turn !== 'X') return;
@@ -87,40 +87,40 @@ function TicTacToe({ onScore }: { onScore: (s: number) => void }) {
         onScore(pts);
         setScored(true);
         if (w === 'X') setWins(x => x + 1);
-        setFigarelliQuote(w === 'X'
+        setFigarelleQuote(w === 'X'
           ? FIGARELLI_LOSE_QUOTES[Math.floor(Math.random() * FIGARELLI_LOSE_QUOTES.length)]
           : FIGARELLI_WIN_QUOTES[Math.floor(Math.random() * FIGARELLI_WIN_QUOTES.length)]);
       }
       return;
     }
-    // LTC Figarelli (AI) move — he mutters a quote after each move
+    // LTC Figarelle (AI) move — he mutters a quote after each move
     const aiMove = getBestMove(nb, 'O');
     nb[aiMove] = 'O';
-    setFigarelliQuote(FIGARELLI_QUOTES[Math.floor(Math.random() * FIGARELLI_QUOTES.length)]);
+    setFigarelleQuote(FIGARELLI_QUOTES[Math.floor(Math.random() * FIGARELLI_QUOTES.length)]);
     const w2 = checkWinner(nb);
     setBoard(nb);
     if (w2 || nb.every(Boolean)) {
       setWinner(w2); setDone(true);
       if (!scored) {
         onScore(w2 === 'X' ? 35 : 0); setScored(true);
-        setFigarelliQuote(w2 === 'X'
+        setFigarelleQuote(w2 === 'X'
           ? FIGARELLI_LOSE_QUOTES[Math.floor(Math.random() * FIGARELLI_LOSE_QUOTES.length)]
           : FIGARELLI_WIN_QUOTES[Math.floor(Math.random() * FIGARELLI_WIN_QUOTES.length)]);
       }
     } else setTurn('X');
   }
 
-  function reset() { setBoard(Array(9).fill('')); setTurn('X'); setDone(false); setWinner(null); setScored(false); setFigarelliQuote(FIGARELLI_QUOTES[0]); }
+  function reset() { setBoard(Array(9).fill('')); setTurn('X'); setDone(false); setWinner(null); setScored(false); setFigarelleQuote(FIGARELLI_QUOTES[0]); }
 
   return (
     <div className="animate-fade-in-up">
-      {/* Figarelli quote bubble */}
+      {/* Figarelle quote bubble */}
       <div className="mil-card p-3 mb-4 border-yellow-400/20">
         <div className="text-[10px] text-yellow-400 mono font-bold mb-1">🎖️ LTC FIGARELLI SAYS:</div>
         <p className="text-xs text-slate-300 italic">"{figarelliQuote}"</p>
       </div>
       <div className="flex justify-between items-center mb-3">
-        <div className="text-xs text-slate-500 mono">Wins vs Figarelli: <span className="text-yellow-400 font-bold">{wins}</span></div>
+        <div className="text-xs text-slate-500 mono">Wins vs Figarelle: <span className="text-yellow-400 font-bold">{wins}</span></div>
         <div className="text-xs text-slate-400 mono">
           {done ? (winner === 'X' ? '🏆 WIN! +35 CR' : winner === 'O' ? '❌ FIGARELLI WINS' : '🤝 DRAW') : `Your turn (X)`}
         </div>
@@ -929,7 +929,7 @@ const GAMES = [
   { id: 'convoy', name: 'CONVOY COMMANDER', emoji: '🚛', desc: 'Load the LOGPAC. Prioritize critical cargo. No overloading.', color: 'orange', difficulty: 'MEDIUM' },
   { id: 'trivia', name: 'STAFF TRIVIA BLITZ', emoji: '🧠', desc: '10 questions. 15 seconds each. Speed bonus applies.', color: 'purple', difficulty: 'HARD' },
   { id: 'math', name: 'MATH SPRINT', emoji: '🧮', desc: '60-second sustainment math blitz. Streak multiplier.', color: 'green', difficulty: 'HARD' },
-  { id: 'ttt', name: 'TIC-TAC-TOE vs FIGARELLI', emoji: '⭕', desc: 'Beat LTC Figarelli. He will use unnecessarily large words.', color: 'cyan', difficulty: 'EASY' },
+  { id: 'ttt', name: 'TIC-TAC-TOE vs FIGARELLI', emoji: '⭕', desc: 'Beat LTC Figarelle. He will use unnecessarily large words.', color: 'cyan', difficulty: 'EASY' },
   { id: 'timing', name: 'TIMING CHALLENGE', emoji: '⏱️', desc: 'Stop the timer at the exact target time.', color: 'gold', difficulty: 'MEDIUM' },
   { id: 'bash', name: 'BASH RESOURCE BATTLE', emoji: '♟️', desc: 'Outmaneuver SSG Bash. He quotes historic generals. Win for a small credit payout.', color: 'orange', difficulty: 'MEDIUM' },
 ] as const;
@@ -959,7 +959,6 @@ export default function MinigameScreen() {
       emoji: '♟️',
       earnedAt: Date.now(),
     }});
-    toast.success('🏆 Achievement unlocked: Beating Bash at Chess!');
   }
 
   const diffColor = (d: string) => d === 'EASY' ? 'text-emerald-400' : d === 'MEDIUM' ? 'text-orange-400' : 'text-red-400';

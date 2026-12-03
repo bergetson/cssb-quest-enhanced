@@ -1,6 +1,7 @@
-import React, { createContext, useContext, useReducer, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useReducer, useEffect, useCallback, useRef } from 'react';
+import { toast } from 'sonner';
 import {
-  GameState, loadState, saveState, baseState,
+  GameState, loadState, saveState, baseState, ACHIEVEMENTS_DEF, SHOP_ITEMS,
   makeScenario, grade, levelFromXp, xpForLevel, DIFFS, passThresholdForDifficulty,
   type Stats, type Badge, type ResultData, type Difficulty, type Achievement, type AvatarConfig,
 } from '../lib/gameData';
@@ -49,6 +50,7 @@ type Action =
   | { type: 'DEFEAT_PPT_BOSS' }
   | { type: 'ADD_CANDY'; amount: number }
   | { type: 'USE_CANDY' }
+  | { type: 'CLEAR_REDBULL_BOOST' }
   | { type: 'SNEDIGAR_HIT' }
   | { type: 'BASH_DEFEATED' }
   | { type: 'USE_E4_FAVOR' }
@@ -58,6 +60,50 @@ type Action =
 // ─── Reducer ──────────────────────────────────────────────────────────────────
 
 function clamp(v: number, a = 0, b = 100) { return Math.max(a, Math.min(b, v)); }
+
+// ─── Achievements ─────────────────────────────────────────────────────────────
+
+const CAMPAIGN_IDS = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'm10'];
+const HARD_DIFFS: Difficulty[] = ['run', 'nightmare', 'qual'];
+
+function grantAchievement(state: GameState, id: string): GameState {
+  if (state.achievements[id]) return state;
+  const def = ACHIEVEMENTS_DEF.find(a => a.id === id);
+  if (!def) return state;
+  const achievement: Achievement = { id, name: def.name, desc: def.desc, emoji: def.emoji, earnedAt: Date.now() };
+  return {
+    ...state,
+    achievements: { ...state.achievements, [id]: achievement },
+    log: [new Date().toLocaleTimeString() + ': Achievement: ' + def.name, ...state.log].slice(0, 80),
+  };
+}
+
+/** Awards every achievement whose condition can be read straight from game state. */
+function applyDerivedAchievements(state: GameState): GameState {
+  const records = CAMPAIGN_IDS.map(id => state.missions[id] as (GameState['missions'][string] & { difficulty?: Difficulty }) | undefined);
+  const purchasable = SHOP_ITEMS.map(i => i.id);
+  const checks: [string, boolean][] = [
+    ['first_mission', Object.keys(state.completed).length > 0],
+    ['all_missions', CAMPAIGN_IDS.every(id => state.completed[id])],
+    ['all_gold', records.every(r => r?.grade === 'GOLD')],
+    ['hard_complete', CAMPAIGN_IDS.every((id, i) => state.completed[id] && !!records[i]?.difficulty && HARD_DIFFS.includes(records[i]!.difficulty!))],
+    ['snedigar_3x', state.snedigarHits >= 3],
+    ['buy_all', purchasable.length > 0 && purchasable.every(id => state.storeItemsBought.includes(id))],
+    ['secret_phrase', state.secret],
+    ['candy_collector', state.candyCount >= 5],
+    ['chaos_max', state.chaosMeter >= 100],
+    ['daily_streak', (state.dailyCount || 0) >= 5],
+    ['e4_mafia', state.e4FavorUsed],
+  ];
+  let next = state;
+  for (const [id, met] of checks) if (met) next = grantAchievement(next, id);
+  return next;
+}
+
+function reducerWithAchievements(state: GameState, action: Action): GameState {
+  const next = reducer(state, action);
+  return next === state ? next : applyDerivedAchievements(next);
+}
 
 function reducer(state: GameState, action: Action): GameState {
   switch (action.type) {
@@ -112,7 +158,8 @@ function reducer(state: GameState, action: Action): GameState {
     }
     case 'ADD_NOTEBOOK': {
       const entry = { title: action.title, text: action.text, ts: Date.now() };
-      return { ...state, notebook: [entry, ...state.notebook].slice(0, 100) };
+      const capacity = state.inventory.notebook_pro ? 200 : 100;
+      return { ...state, notebook: [entry, ...state.notebook].slice(0, capacity) };
     }
     case 'SET_LAST_RESULT':
       return { ...state, lastResult: action.result };
@@ -176,11 +223,7 @@ function reducer(state: GameState, action: Action): GameState {
       if (action.itemId === 'kyle_calc') newState = { ...newState, kyleCalc: true };
       if (action.itemId === 'whitehead_op') newState = { ...newState, xpDoubleNext: true };
       if (action.itemId === 'gibson_star') newState = { ...newState, gibsonStar: true };
-      if (action.itemId === 'redbull') newState = { ...newState, redbull: newState.redbull + 4 };
-      if (action.itemId === 'ppt_shield') newState = { ...newState, pptShield: true };
-      if (action.itemId === 'kyle_calc') newState = { ...newState, kyleCalc: true };
-      if (action.itemId === 'whitehead_op') newState = { ...newState, xpDoubleNext: true };
-      if (action.itemId === 'gibson_star') newState = { ...newState, gibsonStar: true };
+      if (action.itemId === 'redbull') newState = { ...newState, redbull: newState.redbull + 4, inventory: { ...newState.inventory, redbull: (state.inventory.redbull || 0) + 4 } };
       if (action.itemId === 'battle_captain_hotline') {
         newState = {
           ...newState,
@@ -190,10 +233,6 @@ function reducer(state: GameState, action: Action): GameState {
             clarity: clamp(newState.stats.clarity + 10),
           },
         };
-      }
-      // Tornado: chaos+20 but gives XP
-      if (action.itemId === 'tornado') {
-        newState = { ...newState, chaosMeter: Math.min(100, newState.chaosMeter + 20), xp: newState.xp + 30 };
       }
       // Dorval call: go to dorval_call screen
       if (action.itemId === 'dorval_phone_call') {
@@ -226,7 +265,7 @@ function reducer(state: GameState, action: Action): GameState {
       if (inventory[action.itemId]) inventory[action.itemId] = Math.max(0, inventory[action.itemId] - 1);
       else if (action.itemId === 'ray_card' && inventory.ray_favor) inventory.ray_favor = Math.max(0, inventory.ray_favor - 1);
       let newState = { ...state, inventory };
-      if (action.itemId === 'ray_card') newState = { ...newState, rayCards: Math.max(0, newState.rayCards - 1) };
+      if (action.itemId === 'ray_card') newState = grantAchievement({ ...newState, rayCards: Math.max(0, newState.rayCards - 1) }, 'ray_save');
       if (action.itemId === 'mercy') newState = { ...newState, mercyCards: Math.max(0, newState.mercyCards - 1) };
       if (action.itemId === 'redbull') newState = { ...newState, redbull: Math.max(0, newState.redbull - 1) };
       if (action.itemId === 'candy') newState = { ...newState, candyCount: Math.max(0, newState.candyCount - 1) };
@@ -246,6 +285,27 @@ function reducer(state: GameState, action: Action): GameState {
         const s = { ...newState.stats, clarity: clamp(newState.stats.clarity + 5) };
         newState = { ...newState, stats: s };
       }
+      if (action.itemId === 'redbull') newState = { ...newState, redbullBoost: true };
+      if (action.itemId === 'moreni_blessing') {
+        const s = { ...newState.stats };
+        for (const k of Object.keys(s) as (keyof Stats)[]) if (k !== 'chaos') s[k] = clamp(s[k] + 20);
+        newState = { ...newState, stats: s };
+      }
+      if (action.itemId === 'pancheau_brief') {
+        newState = { ...newState, stats: { ...newState.stats, clarity: clamp(newState.stats.clarity + 20) } };
+      }
+      if (action.itemId === 'csm_good_stare') newState = { ...newState, chaosMeter: 0 };
+      if (action.itemId === 'drinville_signal') {
+        newState = {
+          ...newState,
+          chaosMeter: Math.max(0, newState.chaosMeter - 15),
+          stats: { ...newState.stats, coord: clamp(newState.stats.coord + 10) },
+        };
+      }
+      if (action.itemId === 'tornado') {
+        const xp = newState.xp + 30;
+        newState = { ...newState, chaosMeter: Math.min(100, newState.chaosMeter + 20), xp, level: levelFromXp(xp) };
+      }
       // E4 truck favor
       if (action.itemId === 'e4_truck_favor') {
         newState = { ...newState, e4FavorUsed: true };
@@ -254,8 +314,11 @@ function reducer(state: GameState, action: Action): GameState {
     }
     case 'SET_SCENARIO':
       return { ...state, scenario: action.scenario };
-    case 'SET_DAILY_DONE':
-      return { ...state, dailyDone: true, dailyDate: new Date().toDateString() };
+    case 'SET_DAILY_DONE': {
+      const today = new Date().toDateString();
+      if (state.dailyDone && state.dailyDate === today) return state;
+      return { ...state, dailyDone: true, dailyDate: today, dailyCount: (state.dailyCount || 0) + 1 };
+    }
     case 'TTT_MOVE': {
       if (state.tttDone || state.ttt[action.index]) return state;
       const ttt = [...state.ttt];
@@ -303,6 +366,8 @@ function reducer(state: GameState, action: Action): GameState {
       return { ...state, pptBossDefeated: true };
     case 'ADD_CANDY':
       return { ...state, candyCount: state.candyCount + action.amount };
+    case 'CLEAR_REDBULL_BOOST':
+      return state.redbullBoost ? { ...state, redbullBoost: false } : state;
     case 'USE_CANDY':
       return { ...state, candyCount: Math.max(0, state.candyCount - 1) };
     case 'SNEDIGAR_HIT':
@@ -341,7 +406,17 @@ interface GameContextValue {
 const GameContext = createContext<GameContextValue | null>(null);
 
 export function GameProvider({ children }: { children: React.ReactNode }) {
-  const [state, dispatch] = useReducer(reducer, undefined, loadState);
+  const [state, dispatch] = useReducer(reducerWithAchievements, undefined, () => applyDerivedAchievements(loadState()));
+
+  // Announce every newly unlocked achievement once, wherever it was earned.
+  const seenAchievements = useRef<Set<string>>(new Set(Object.keys(state.achievements)));
+  useEffect(() => {
+    for (const a of Object.values(state.achievements)) {
+      if (seenAchievements.current.has(a.id)) continue;
+      seenAchievements.current.add(a.id);
+      toast.success(`Achievement unlocked: ${a.name}`, { description: a.desc });
+    }
+  }, [state.achievements]);
 
   useEffect(() => {
     saveState(state);

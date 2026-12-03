@@ -142,6 +142,8 @@ export interface GameState {
   sessionStart: number;
   questionPool: Record<string, number[]>; // tracks which questions have been used
   bashDefeated: boolean;
+  dailyCount: number;
+  redbullBoost: boolean;   // +20% XP on the next correct answer
   snedigarHits: number; // how many times Snedigar has run over the player
   e4FavorUsed: boolean;
   // Purchasable power-ups
@@ -414,7 +416,7 @@ export interface ShopItem {
 
 export const SHOP_ITEMS: ShopItem[] = [
   {
-    id: 'coffee', name: 'Black Coffee', desc: '+15 Focus, +10 Clarity for next mission',
+    id: 'coffee', name: 'Black Coffee', desc: '+15 Focus and +10 Clarity when you drink it',
     flavor: 'Army-grade. Tastes like ambition and regret.',
     cost: 55, emoji: '☕', color: 'orange', effect: 'focus+15,clarity+10',
     category: 'consumable', speaker: 'csm',
@@ -435,7 +437,7 @@ export const SHOP_ITEMS: ShopItem[] = [
     speakerLine: 'PVT Snedigar: "I found this in the motor pool. Seemed important."',
   },
   {
-    id: 'redbull', name: 'Red Bull (4-pack)', desc: 'Unlocks the Red Bull Timing mini-game',
+    id: 'redbull', name: 'Red Bull (4-pack)', desc: 'Four cans. Each one gives +20% XP on your next correct answer, but adds 8 chaos',
     flavor: 'Gives wings. Costs dignity.',
     cost: 90, emoji: '🔴', color: 'red', effect: 'redbull+4',
     category: 'consumable', speaker: 'bash',
@@ -449,7 +451,7 @@ export const SHOP_ITEMS: ShopItem[] = [
     speakerLine: 'SFC Ray: "Don\'t ask how they know. Just be grateful."',
   },
   {
-    id: 'notebook_pro', name: 'Tactical Notebook Pro', desc: 'Doubles notebook capacity and adds search',
+    id: 'notebook_pro', name: 'Tactical Notebook Pro', desc: 'Doubles notebook capacity from 100 to 200 AAR entries',
     flavor: 'Waterproof. Bullet-resistant. Smells like victory.',
     cost: 110, emoji: '📓', color: 'gold', effect: 'notebookPro=true',
     category: 'cosmetic', speaker: 'ashley',
@@ -463,7 +465,7 @@ export const SHOP_ITEMS: ShopItem[] = [
     speakerLine: 'CPT Cho: "Analysis first. Slides never."',
   },
   {
-    id: 'snedigar_insurance', name: 'Snedigar Insurance Policy', desc: 'Converts one chaos event into a bonus',
+    id: 'snedigar_insurance', name: 'Snedigar Insurance Policy', desc: 'Cancels the next chaos event in a mission and pays out +20 XP instead',
     flavor: 'Underwritten by the E4 Mafia. Premiums paid in MRE cheese.',
     cost: 165, emoji: '📄', color: 'orange', effect: 'snedigarIns=true',
     category: 'powerup', speaker: 'snedigar',
@@ -484,7 +486,7 @@ export const SHOP_ITEMS: ShopItem[] = [
     speakerLine: 'LTC Figarelle: "The truth Montana doesn\'t want you to know..."',
   },
   {
-    id: 'moreni_blessing', name: 'GEN Moreni\'s Blessing', desc: '+20 to all stats for one mission',
+    id: 'moreni_blessing', name: 'GEN Moreni\'s Blessing', desc: '+20 to every stat when used',
     flavor: 'He walked through the TOC once. The coffee got better.',
     cost: 200, emoji: '🌲', color: 'lime', effect: 'moreniBless=true',
     category: 'powerup', speaker: 'moreni',
@@ -498,28 +500,28 @@ export const SHOP_ITEMS: ShopItem[] = [
     speakerLine: 'MAJ Pancheau: "BLUF first. Status second. Recommendation third."',
   },
   {
-    id: 'gary_weather', name: 'LT Gary\'s Weather Report', desc: 'Reveals the correct answer on one hard question',
+    id: 'gary_weather', name: 'LT Gary\'s Weather Report', desc: 'Reveals the correct answer on one decision during a mission',
     flavor: 'Forecasted: 100% chance of getting it right.',
     cost: 130, emoji: '🌧️', color: 'cyan', effect: 'garyWeather+1',
     category: 'powerup', speaker: 's2',
     speakerLine: 'LT Gary: "The forecast is... actually favorable for once."',
   },
   {
-    id: 'pancheau_brief', name: 'MAJ Pancheau\'s OPORD Brief', desc: '+20 Clarity for the next two missions',
+    id: 'pancheau_brief', name: 'MAJ Pancheau\'s OPORD Brief', desc: '+20 Clarity when used',
     flavor: 'Crisp. Concise. Exactly 5 minutes. Somehow covers everything.',
     cost: 190, emoji: '📋', color: 'gold', effect: 'clarity+20',
     category: 'consumable', speaker: 'xo',
     speakerLine: 'MAJ Pancheau: "Here\'s the bottom line up front. You\'re welcome."',
   },
   {
-    id: 'csm_good_stare', name: 'CSM Good\'s Motivational Stare', desc: 'Resets chaos to 0 for one mission',
+    id: 'csm_good_stare', name: 'CSM Good\'s Motivational Stare', desc: 'Resets the chaos meter to 0 when used',
     flavor: 'No words needed. The chaos simply... leaves.',
     cost: 170, emoji: '🫡', color: 'lime', effect: 'chaos=0',
     category: 'consumable', speaker: 'csm',
     speakerLine: 'CSM Good: "Chaos is a choice, soldier. Choose differently."',
   },
   {
-    id: 'berget_wrench', name: 'CPT Berget\'s Magic Wrench', desc: 'All vehicles FMC for one mission (no NMC penalty)',
+    id: 'berget_wrench', name: 'CPT Berget\'s Magic Wrench', desc: 'Fixes one wrong calculation entry during a mission',
     flavor: 'Somehow the PMCS got done. Nobody saw it happen.',
     cost: 210, emoji: '🛠️', color: 'orange', effect: 'allFMC=true',
     category: 'powerup', speaker: 's4',
@@ -533,7 +535,7 @@ export const SHOP_ITEMS: ShopItem[] = [
     speakerLine: 'CPT Whitehead: "The plan is simple. Execute it perfectly."',
   },
   {
-    id: 'drinville_signal', name: 'LT Drinville\'s Comms Boost', desc: 'PACE plan never fails for one mission',
+    id: 'drinville_signal', name: 'LT Drinville\'s Comms Boost', desc: 'Comms restored: -15 chaos and +10 Coordination when used',
     flavor: 'Signal is up. All four methods. Simultaneously.',
     cost: 125, emoji: '📡', color: 'cyan', effect: 'paceBoost=true',
     category: 'consumable', speaker: 's6',
@@ -590,7 +592,7 @@ export const SHOP_ITEMS: ShopItem[] = [
     speakerLine: 'LT Gary: "Those glasses won\'t help you read the weather forecast any better."',
   },
   {
-    id: 'tornado', name: 'Shopette Tornado', desc: 'Chaos item. Increases chaos meter but gives +30 XP.',
+    id: 'tornado', name: 'Shopette Tornado', desc: 'Chaos item. Adds 20 chaos but gives +30 XP when released.',
     flavor: 'SPC Morgan and SGT Kimball love these things.',
     cost: 45, emoji: '🌪️', color: 'red', effect: 'chaos+20,xp+30',
     category: 'consumable', speaker: 'snedigar',
@@ -605,7 +607,7 @@ export const SHOP_ITEMS: ShopItem[] = [
     speakerLine: 'BG Dorval: "...Hello?"',
   },
   {
-    id: 'e4_truck_favor', name: 'E4 Mafia Truck Favor', desc: 'Make one NMC truck FMC. No questions asked.',
+    id: 'e4_truck_favor', name: 'E4 Mafia Truck Favor', desc: 'Fixes one wrong calculation entry during a mission. No questions asked.',
     flavor: 'They know a guy. The guy knows a part. The part appears.',
     cost: 300, emoji: '🔧', color: 'lime', effect: 'e4FavorTruck',
     category: 'powerup', speaker: 'ray',
@@ -659,8 +661,8 @@ export const CHAOS_EVENTS: ChaosEvent[] = [
     emoji: '📊', effect: 'chaos+15', chaosThreshold: 35,
   },
   {
-    id: 'gibson_visit', name: 'BG Gibson Walks In',
-    desc: 'BG Gibson enters the TOC unannounced. "Be brilliant at the basics, people." Everyone stands a little straighter.',
+    id: 'gibson_visit', name: 'MG Gibson Walks In',
+    desc: 'MG Gibson enters the TOC unannounced. "Be brilliant at the basics, people." Everyone stands a little straighter.',
     emoji: '⭐', effect: 'bonus', chaosThreshold: 0,
   },
   {
@@ -706,7 +708,7 @@ export const ACHIEVEMENTS_DEF: { id: string; name: string; desc: string; emoji: 
   { id: 'first_mission', name: 'First Step', desc: 'Complete your first mission.', emoji: '🎖️', condition: 'Complete Mission 1' },
   { id: 'all_missions', name: 'Staff Qualified', desc: 'Complete all 10 missions.', emoji: '🏆', condition: 'Complete all 10 missions' },
   { id: 'all_gold', name: 'Gold Standard', desc: 'Earn GOLD on all 10 missions.', emoji: '🥇', condition: 'Score 90%+ on all missions' },
-  { id: 'hard_complete', name: 'No Mercy', desc: 'Complete all missions on HARD difficulty.', emoji: '💀', condition: 'Finish all missions on HARD' },
+  { id: 'hard_complete', name: 'No Mercy', desc: 'Pass all 10 missions on RUN difficulty or harder.', emoji: '💀', condition: 'Finish all missions on RUN, NIGHTMARE or QUAL' },
   { id: 'dorval_call', name: 'Gave the A-Tag a Piece of My Mind', desc: 'Chickened out of calling BG Dorval.', emoji: '☎️', condition: 'Buy the Dorval phone and chicken out' },
   { id: 'snedigar_3x', name: 'Roadkill', desc: 'Get run over by PVT Snedigar 3 times.', emoji: '🛒', condition: 'Trigger the Snedigar chaos event 3 times' },
   { id: 'buy_all', name: 'Supply Depot Regular', desc: 'Buy every item in the store.', emoji: '🏪', condition: 'Purchase all shop items' },
@@ -722,7 +724,9 @@ export const ACHIEVEMENTS_DEF: { id: string; name: string; desc: string; emoji: 
   { id: 'daily_streak', name: 'Battle Rhythm', desc: 'Complete 5 daily challenges.', emoji: '📅', condition: 'Complete 5 daily challenges' },
   { id: 'perfect_mission', name: 'No Errors', desc: 'Complete a mission with a perfect score.', emoji: '⭐', condition: 'Score 100% on any mission' },
   { id: 'e4_mafia', name: 'Connected', desc: 'Used the E4 Mafia favor.', emoji: '🤝', condition: 'Use the E4 Mafia truck fix' },
-  { id: 'gibson_blessed', name: 'Brilliant at the Basics', desc: 'BG Gibson visited during a chaos event.', emoji: '⭐', condition: 'Trigger the Gibson chaos event' },
+  { id: 'gibson_blessed', name: 'Brilliant at the Basics', desc: 'MG Gibson visited during a chaos event.', emoji: '⭐', condition: 'Trigger the Gibson chaos event' },
+  { id: 'nightmare_final', name: 'MDMP Nightmare Graduate', desc: 'Earn Gold on the final MDMP qualification mission.', emoji: '🏆', condition: 'Score 90%+ on Mission 10' },
+  { id: 'pixel_persona', name: 'Pixel Persona', desc: 'Built a custom staff officer avatar.', emoji: '🧑‍✈️', condition: 'Save a custom avatar' },
 ];
 
 // ─── Question Banks (rotating) ────────────────────────────────────────────────
@@ -1399,6 +1403,8 @@ export function baseState(): GameState {
     candyCount: 0,
     storeItemsBought: [],
     bashDefeated: false,
+    dailyCount: 0,
+    redbullBoost: false,
     snedigarHits: 0,
     e4FavorUsed: false,
     pptShield: false,

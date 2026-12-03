@@ -242,7 +242,7 @@ export default function RolesScreen() {
                   <div className="text-2xl">{s.emoji}</div>
                   <div className="flex-1">
                     <div className="text-sm font-bold" style={{ fontFamily: 'Rajdhani, sans-serif', ...accentText(s.color) }}>{s.name}</div>
-                    <div className="text-xs text-slate-500 mt-0.5">{s.mission.substring(0, 80)}...</div>
+                    <div className="text-xs text-slate-500 mt-0.5 line-clamp-2">{s.mission}</div>
                   </div>
                   <div className="text-slate-600">→</div>
                 </div>

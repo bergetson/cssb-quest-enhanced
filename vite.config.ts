@@ -206,8 +206,8 @@ function vitePluginStorageProxy(): Plugin {
 const plugins = [
   react(),
   tailwindcss(),
-  jsxLocPlugin(),
-  ...(process.env.NODE_ENV === "production" ? [] : [vitePluginManusRuntime()]),
+  // Dev-only tooling: source-location attributes and the runtime overlay must not ship.
+  ...(process.env.NODE_ENV === "production" ? [] : [jsxLocPlugin(), vitePluginManusRuntime()]),
   vitePluginManusDebugCollector(),
   vitePluginStorageProxy(),
 ];

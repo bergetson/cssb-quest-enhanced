@@ -1,5 +1,10 @@
 import { DIFFS, LS_KEY, type Difficulty, type GameState, type MissionRecord } from './gameData';
-import { supabase } from './supabase';
+// The database client is loaded only when the leaderboard is actually used,
+// keeping it out of the first page load.
+async function getSupabase() {
+  const { supabase } = await import('./supabase');
+  return supabase;
+}
 
 type MissionRecordWithMeta = MissionRecord & { difficulty?: Difficulty; points?: number };
 
@@ -267,25 +272,40 @@ function fromDbRow(row: Record<string, unknown>): LeaderboardEntry {
   }, 'shared');
 }
 
+const NETWORK_TIMEOUT_MS = 8000;
+
+/** Rejects if the request takes too long, so the UI never hangs on a dead connection. */
+function withTimeout<T>(promise: PromiseLike<T>, ms = NETWORK_TIMEOUT_MS): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('Request timed out')), ms);
+    Promise.resolve(promise).then(
+      value => { clearTimeout(timer); resolve(value); },
+      err => { clearTimeout(timer); reject(err); },
+    );
+  });
+}
+
 async function fetchSupabaseEntries(): Promise<LeaderboardEntry[]> {
+  const supabase = await getSupabase();
   if (!supabase) throw new Error('Supabase not configured');
-  const { data, error } = await supabase
+  const { data, error } = await withTimeout(supabase
     .from('leaderboard_entries')
     .select('*')
     .order('score', { ascending: false })
-    .limit(100);
+    .limit(100));
   if (error) throw error;
   return (data as Record<string, unknown>[]).map(fromDbRow);
 }
 
 async function pushToSupabase(entry: LeaderboardEntry): Promise<LeaderboardEntry[]> {
+  const supabase = await getSupabase();
   if (!supabase) throw new Error('Supabase not configured');
 
   // Only upsert if this score is an improvement (checked server-side via DB policy)
   const row = toDbRow(cleanEntry(entry, 'shared'));
-  const { error } = await supabase
+  const { error } = await withTimeout(supabase
     .from('leaderboard_entries')
-    .upsert(row, { onConflict: 'id', ignoreDuplicates: false });
+    .upsert(row, { onConflict: 'id', ignoreDuplicates: false }));
   if (error) throw error;
 
   return fetchSupabaseEntries();
@@ -297,7 +317,7 @@ async function fetchSeedEntries() {
   const base = import.meta.env.BASE_URL || '/';
   const url = `${base.endsWith('/') ? base : `${base}/`}leaderboard-seed.json`;
   try {
-    const response = await fetch(url, { headers: { Accept: 'application/json' } });
+    const response = await withTimeout(fetch(url, { headers: { Accept: 'application/json' } }));
     if (!response.ok) return [];
     const payload = await response.json();
     const entries = Array.isArray(payload) ? payload : payload.entries;
@@ -313,11 +333,12 @@ export async function fetchLeaderboard(): Promise<LeaderboardResult> {
   const local = getLocalLeaderboard();
   const seed = await fetchSeedEntries();
 
+  const supabase = await getSupabase().catch(() => null);
   if (!supabase) {
     return {
       entries: mergeEntries(local, seed),
       sharedOnline: false,
-      message: 'Supabase not configured — showing local scores only.',
+      message: 'Offline mode — showing scores saved on this device.',
     };
   }
 
@@ -326,13 +347,13 @@ export async function fetchLeaderboard(): Promise<LeaderboardResult> {
     return {
       entries: mergeEntries(shared, local, seed),
       sharedOnline: true,
-      message: 'Live leaderboard from Supabase',
+      message: 'Live global leaderboard',
     };
   } catch {
     return {
       entries: mergeEntries(local, seed),
       sharedOnline: false,
-      message: 'Supabase unreachable — showing local scores.',
+      message: 'Could not reach the global leaderboard — showing scores saved on this device.',
     };
   }
 }
@@ -340,12 +361,13 @@ export async function fetchLeaderboard(): Promise<LeaderboardResult> {
 export async function submitLeaderboardEntry(entry: LeaderboardEntry): Promise<LeaderboardResult> {
   const local = saveLocalEntry(entry);
 
+  const supabase = await getSupabase().catch(() => null);
   if (!supabase) {
     const seed = await fetchSeedEntries();
     return {
       entries: mergeEntries(local, seed),
       sharedOnline: false,
-      message: 'Score saved locally. Supabase not configured.',
+      message: 'Score saved on this device (offline mode).',
     };
   }
 
@@ -362,7 +384,7 @@ export async function submitLeaderboardEntry(entry: LeaderboardEntry): Promise<L
     return {
       entries: mergeEntries(local, seed),
       sharedOnline: false,
-      message: 'Score saved locally. Could not reach Supabase.',
+      message: 'Score saved on this device. The global leaderboard could not be reached — try again later.',
     };
   }
 }

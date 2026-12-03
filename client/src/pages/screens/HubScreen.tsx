@@ -309,7 +309,7 @@ export default function HubScreen() {
                 </div>
 
                 <div
-                  className={`flex-1 mb-2.5 mil-card p-4 transition-all ${
+                  className={`flex-1 min-w-0 mb-2.5 mil-card p-4 transition-all ${
                     isLocked ? 'opacity-35 cursor-not-allowed' :
                     `hover:-translate-y-0.5 cursor-pointer ${isCurrent ? `mil-card-${m.color}` : ''}`
                   }`}
