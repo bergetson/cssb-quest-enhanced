@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useGame } from '../../contexts/GameContext';
 import { MilButton } from '../../components/GameUI';
+import PixelSoldierAvatar, { NpcPortrait } from '../../components/PixelSoldierAvatar';
 
 const HERO_BG = 'https://d2xsxph8kpxj0f.cloudfront.net/310519663646606947/etW7jUmZmV32EJoFW5ZKtJ/cssb-hero-title-UPZkbzdjqUmoWdoKDWrTX7.webp';
 
@@ -45,11 +46,15 @@ export default function TitleScreen() {
 
       <div className="relative z-10 text-center max-w-lg w-full animate-fade-in-up">
         {/* Logo */}
-        <div className="flex items-center justify-center gap-4 mb-6">
-          <div className="w-20 h-20 rounded-2xl border-2 border-yellow-400/60 bg-yellow-400/10 flex items-center justify-center shadow-lg"
-            style={{ boxShadow: '0 0 40px oklch(0.78 0.15 85 / 20%)' }}>
-            <span className="text-yellow-400 font-black text-2xl" style={{ fontFamily: 'Rajdhani, sans-serif' }}>495</span>
-          </div>
+        <div className="flex items-end justify-center gap-3 mb-6" aria-hidden="true">
+          <div className="npc-portrait border-2 border-yellow-400/40 opacity-80"><NpcPortrait charId="xo" /></div>
+          <PixelSoldierAvatar
+            avatar={state.avatar}
+            cosmeticId={hasPlayer ? state.activeCosmeticId : null}
+            rank={state.player?.rank}
+            size="md"
+          />
+          <div className="npc-portrait border-2 border-lime-400/40 opacity-80"><NpcPortrait charId="csm" /></div>
         </div>
 
         {/* Title */}

@@ -125,6 +125,7 @@ export default function AvatarScreen() {
                   chaos={stressPreview}
                   size="lg"
                   showLabel
+                  rank={state.player?.rank}
                 />
               </div>
 

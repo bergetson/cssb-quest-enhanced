@@ -1,6 +1,6 @@
 import { useGame } from '../contexts/GameContext';
 import { CHARS, DIFFS } from '../lib/gameData';
-import PixelSoldierAvatar from './PixelSoldierAvatar';
+import PixelSoldierAvatar, { NpcPortrait } from './PixelSoldierAvatar';
 
 // ─── TopBar ───────────────────────────────────────────────────────────────────
 
@@ -17,7 +17,7 @@ export function TopBar() {
             className="avatar-topbar-button"
             aria-label="Edit avatar"
           >
-            <PixelSoldierAvatar avatar={state.avatar} cosmeticId={state.activeCosmeticId} chaos={state.chaosMeter} size="sm" />
+            <PixelSoldierAvatar avatar={state.avatar} cosmeticId={state.activeCosmeticId} chaos={state.chaosMeter} size="sm" rank={state.player?.rank} />
           </button>
         ) : (
           <div className="w-9 h-9 rounded-xl border-2 border-yellow-400/60 bg-yellow-400/10 flex items-center justify-center text-yellow-400 font-bold text-sm" style={{ fontFamily: 'Rajdhani, sans-serif' }}>
@@ -120,10 +120,10 @@ export function NPCDialog({ charId, text, location }: { charId: string; text: st
   return (
     <div className="flex gap-3 my-4 animate-fade-in-up">
       <div className={`npc-portrait border-2 ${portraitColor[char.color] || portraitColor.cyan} shadow-md`}>
-        {char.emoji}
+        <NpcPortrait charId={charId in CHARS ? charId : 'system'} />
       </div>
       <div className={`flex-1 border rounded-2xl p-4 bg-white/[0.03] shadow-lg ${colorMap[char.color] || colorMap.cyan}`}>
-        <div className="flex items-center gap-2 mb-2">
+        <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5 mb-2">
           <span className={`text-xs font-bold tracking-wide ${nameColor[char.color] || nameColor.cyan}`} style={{ fontFamily: 'Rajdhani, sans-serif' }}>
             {char.name}
           </span>

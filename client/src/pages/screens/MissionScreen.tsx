@@ -555,8 +555,22 @@ export default function MissionScreen() {
   const totalSteps = mission.steps.length;
   const isLastStep = state.stepIndex >= totalSteps - 1;
 
-  function handleChoice(choice: Choice, idx: number) {
+  function handleChoice(picked: Choice, pickedIdx: number) {
     if (choiceResult) return;
+    let choice = picked;
+    let idx = pickedIdx;
+
+    // SFC Ray saves a wrong answer: swap in the correct choice before anything is scored.
+    if (!picked.correct && state.rayCards > 0 && !diff.noSaves) {
+      const correctIdx = visibleChoices.findIndex(c => c.correct);
+      if (correctIdx >= 0) {
+        dispatch({ type: 'USE_ITEM', itemId: 'ray_card' });
+        toast.info('🕶️ SFC Ray walks in and quietly gives you the right answer. "The secret ingredient is crime."');
+        choice = visibleChoices[correctIdx];
+        idx = correctIdx;
+      }
+    }
+
     setChoiceResult({ choice, index: idx });
 
     const score = Math.max(0, choice.score);
@@ -603,12 +617,6 @@ export default function MissionScreen() {
           // Snedigar hit is handled in ChaosOverlay via event id
         }
       }
-    }
-
-    // SFC Ray saves wrong answer
-    if (!choice.correct && state.rayCards > 0 && !diff.noSaves) {
-      dispatch({ type: 'USE_ITEM', itemId: 'ray_card' });
-      toast.info('🕶️ SFC Ray walks in and quietly gives you the right answer. "The secret ingredient is crime."');
     }
 
     // Cosmetic comment
@@ -709,8 +717,8 @@ export default function MissionScreen() {
   function handleNext() {
     if (isLastStep) {
       // Complete mission
-      const rawScore = missionScore;
       const maxScore = getMissionMax(mission);
+      const rawScore = Math.min(missionScore, maxScore);
       // gibsonStar: force GOLD by bumping score to 90% of max if below
       const finalScore = state.gibsonStar && rawScore < Math.ceil(0.9 * maxScore)
         ? Math.ceil(0.9 * maxScore)

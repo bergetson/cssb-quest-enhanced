@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useGame } from '../contexts/GameContext';
 import TitleScreen from './screens/TitleScreen';
 import RegisterScreen from './screens/RegisterScreen';
@@ -28,6 +29,11 @@ import {
 
 export default function GameShell() {
   const { state } = useGame();
+
+  // Each screen starts at the top instead of inheriting the previous scroll offset.
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [state.screen, state.missionIndex, state.stepIndex]);
 
   const screens: Record<string, React.ReactNode> = {
     title: <TitleScreen />,

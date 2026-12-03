@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useGame } from '../../contexts/GameContext';
 import { ScreenWrap, MilCard, MilButton, GradeBadge, SectionTitle, Divider } from '../../components/GameUI';
 import { grade, gradeColor, passThresholdForDifficulty } from '../../lib/gameData';
@@ -11,10 +12,11 @@ export default function ResultScreen() {
   const { state, dispatch } = useGame();
   const r = state.lastResult;
 
-  if (!r) {
-    dispatch({ type: 'SET_SCREEN', screen: 'hub' });
-    return null;
-  }
+  useEffect(() => {
+    if (!r) dispatch({ type: 'SET_SCREEN', screen: 'hub' });
+  }, [r, dispatch]);
+
+  if (!r) return null;
 
   const isAAR = r.isAAR;
   const g = r.grade || (isAAR ? grade(r.missionScore || 0, r.max || 1) : '');

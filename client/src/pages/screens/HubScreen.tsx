@@ -133,7 +133,7 @@ export default function HubScreen() {
                 className="avatar-hub-button"
                 aria-label="Open avatar builder"
               >
-                <PixelSoldierAvatar avatar={state.avatar} cosmeticId={state.activeCosmeticId} chaos={state.chaosMeter} size="md" />
+                <PixelSoldierAvatar avatar={state.avatar} cosmeticId={state.activeCosmeticId} chaos={state.chaosMeter} size="md" rank={state.player?.rank} />
               </button>
               <div className="player-profile-copy min-w-0">
               <div className="text-[10px] text-yellow-400/60 mono tracking-[0.2em] mb-1">// SOLDIER PROFILE - {diff.name} MODE</div>
@@ -314,6 +314,15 @@ export default function HubScreen() {
                     `hover:-translate-y-0.5 cursor-pointer ${isCurrent ? `mil-card-${m.color}` : ''}`
                   }`}
                   onClick={() => !isLocked && startMission(i)}
+                  role="button"
+                  tabIndex={isLocked ? -1 : 0}
+                  aria-disabled={isLocked}
+                  onKeyDown={e => {
+                    if (!isLocked && (e.key === 'Enter' || e.key === ' ')) {
+                      e.preventDefault();
+                      startMission(i);
+                    }
+                  }}
                 >
                 <div className="flex items-center gap-3">
                   {/* Icon */}
